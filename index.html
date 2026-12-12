@@ -52,6 +52,8 @@
         <span class="logo-txt">피클 맞고<small>PICKLE MATGO</small></span>
       </div>
       <div class="wallet"><span class="coin">💰</span><span id="homeMoney">10,000</span></div>
+      <div class="streak-chip hidden" id="streakChip">🔥 <b>0</b>연승</div>
+      <button class="tajja-gate hidden" id="tajjaGate" aria-label="전설의 타짜 형님 도전"><span class="crown">👑</span>타짜</button>
     </div>
 
     <div class="me-strip">
@@ -189,7 +191,20 @@
 <div id="flash"></div>
 <div id="fxLayer" aria-hidden="true"></div>
 
+<!-- 타짜 형님 복수전 난입 배너 -->
+<div class="boss-intro hidden" id="bossIntro" aria-live="assertive">
+  <div class="boss-rays"></div>
+  <div class="boss-card">
+    <div class="boss-kicker">복 수 전</div>
+    <div class="boss-title">타짜 형님</div>
+    <p class="boss-line">“아우님들이 자꾸 기죽어서 내가 직접 왔다”</p>
+    <div class="boss-stage" id="bossStage">초속 5광 독식</div>
+    <div class="boss-vs"><span>피클맨</span><b>VS</b><span>타짜 형님</span></div>
+  </div>
+</div>
+
 <script src="engine.js"></script>
+<script src="tazza-presets.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

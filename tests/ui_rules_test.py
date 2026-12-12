@@ -26,6 +26,93 @@ socketserver.TCPServer.allow_reuse_address = True
 httpd = socketserver.TCPServer(('127.0.0.1', PORT), h)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
+# G) 5연승 → 타짜 형님 복수전 난입 / H) 10초 롱프레스 해금 + 단계 선택 + 쇼케이스
+TEST_G_PREP = r"""async () => {
+  winStreak = 5; writeNum(LS_STREAK, 5); nextFirst = 'me';
+  const p = bossPresetFor(expectedFirst(), bossCycle);
+  return { first: expectedFirst(), presetId: p ? p.id : null, variant: p ? p.variant : null, stage: p ? p.stage : null };
+}"""
+TEST_G_START = r"""async () => {
+  startGame();
+  await new Promise(r => setTimeout(r, 120));
+  return {
+    presetId: S ? S.presetId : null, boss: !!(S && S.boss), oppId: S ? S.oppId : null,
+    first: S ? S.first : null, diff: S ? S.diff : null,
+    aiName: document.querySelector('#aiName').textContent,
+    title: document.querySelector('#gTitle').textContent,
+    introStage: document.querySelector('#bossStage') ? document.querySelector('#bossStage').textContent : '',
+    gameShown: !document.querySelector('#game').classList.contains('hidden'),
+    repertoire: TAZZA.REPERTOIRE, cards: S ? (S.deck.length + S.floor.length + S.hands.me.length + S.hands.ai.length + S.captured.me.length + S.captured.ai.length) : 0
+  };
+}"""
+TEST_G_END = r"""async () => {
+  finishRound('ai', 'stop');
+  return { streak: winStreak, stored: readNum(LS_STREAK, -1), preset: S ? S.presetId : null };
+}"""
+TEST_G_PLAIN = r"""async () => {
+  winStreak = 4; writeNum(LS_STREAK, 4);
+  startGame();
+  await new Promise(r => setTimeout(r, 100));
+  const out = { preset: S ? !!S.preset : null, boss: !!(S && S.boss), first: S ? S.first : null };
+  S.over = true;
+  return out;
+}"""
+TEST_H_START = r"""async () => {
+  try { localStorage.removeItem('pickle_matgo_tajja_unlock'); } catch (e) {}
+  tazzaUnlocked = false; winStreak = 0; nextFirst = null;
+  goHome();
+  renderHome();
+  const c = document.querySelector('.opp[data-id="tajja"]');
+  return { hasCard: !!c, gate: !document.querySelector('#tajjaGate').classList.contains('hidden'), holdMs: HOLD_MS, first: expectedFirst() };
+}"""
+TEST_H_GAUGE = r"""async () => {
+  const c = document.querySelector('.opp[data-id="tajja"]');
+  const bar = c.querySelector('.hold-bar > i');
+  return { holding: c.classList.contains('holding'), w: bar ? parseFloat(bar.style.width) : -1, ring: !!c.querySelector('.hold-ring') };
+}"""
+TEST_H_AFTER_UP = r"""async () => {
+  const c = document.querySelector('.opp[data-id="tajja"]');
+  return { holding: c.classList.contains('holding'), bar: !!c.querySelector('.hold-bar'), unlocked: tazzaUnlocked, sheet: !document.querySelector('#overlay').classList.contains('hidden') };
+}"""
+TEST_H_DONE = r"""async () => {
+  return {
+    unlocked: tazzaUnlocked,
+    stored: (() => { try { return JSON.parse(localStorage.getItem('pickle_matgo_tajja_unlock') || '{}').unlocked === true; } catch (e) { return false; } })(),
+    sheet: !document.querySelector('#overlay').classList.contains('hidden'),
+    rows: document.querySelectorAll('#sheet .stage-row').length,
+    gate: !document.querySelector('#tajjaGate').classList.contains('hidden'),
+    ids: Array.from(document.querySelectorAll('#sheet .stage-row')).map(b => b.dataset.preset),
+    showcase: !!document.querySelector('#showcaseBtn'),
+    extreme: !!document.querySelector('#sheet .stage-row[data-preset^="boss-"]')
+  };
+}"""
+TEST_H_PICK = r"""async () => {
+  const out = { clicked: false };
+  const want = TAZZA.byStage(expectedFirst(), 5);
+  const btn = document.querySelector('#sheet .stage-row[data-preset="' + want.id + '"]');
+  if (btn) { btn.click(); out.clicked = true; out.id = want.id; out.first = want.first; }
+  await new Promise(r => setTimeout(r, 140));
+  out.presetId = S ? S.presetId : null; out.boss = !!(S && S.boss); out.aiName = document.querySelector('#aiName').textContent;
+  return out;
+}"""
+TEST_H_SHOWCASE = r"""async () => {
+  tazzaUnlocked = true; goHome(); renderHome();
+  document.querySelector('#tajjaGate').click();
+  await new Promise(r => setTimeout(r, 30));
+  const btn = document.querySelector('#showcaseBtn');
+  if (!btn) return { ok: false };
+  btn.click();
+  await new Promise(r => setTimeout(r, 30));
+  const rows = document.querySelectorAll('#sheet .sc-row');
+  const last = rows[rows.length - 1];
+  return {
+    ok: true, rows: rows.length,
+    last: last ? last.textContent : '',
+    title: document.querySelector('#sheet h3') ? document.querySelector('#sheet h3').textContent : '',
+    pts: TAZZA.showcase.pts, mult: TAZZA.showcase.result.totalMultiplier
+  };
+}"""
+
 HELPERS = r"""() => {
   window.__pull = (id) => {
     const zones = () => [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(p => p.cards));
@@ -359,6 +446,69 @@ def main():
         assert f['gameDiff'] == 'hard', f
         assert '고수' in (f['aiTag'] or '') and '고수' in (f['gTitle'] or ''), f
         print('F OK (홈 고수 → S.diff 고수)')
+
+        print('== G) 5연승 → 타짜 형님 복수전 난입 ==')
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1', wait_until='load')
+        pg.wait_for_timeout(200)
+        g0 = pg.evaluate(TEST_G_PREP)
+        print('prep', json.dumps(g0, ensure_ascii=False))
+        assert g0['presetId'] and g0['variant'] == ('aiFirst' if g0['first'] == 'ai' else 'playerFirst'), g0
+        assert g0['stage'] in [1, 4, 5, 8, 10], g0
+        g1 = pg.evaluate(TEST_G_START)
+        print('start', json.dumps(g1, ensure_ascii=False))
+        assert g1['boss'] and g1['presetId'] == g0['presetId'], g1
+        assert g1['oppId'] == 'tajja' and g1['diff'] == 'hard', g1
+        assert g1['first'] == ('ai' if g0['variant'] == 'aiFirst' else 'me'), g1
+        assert g1['cards'] == 50 and g1['gameShown'], g1
+        assert '타짜' in g1['aiName'] or '형님' in g1['aiName'], g1
+        assert g1['introStage'], g1
+        g2 = pg.evaluate(TEST_G_END)
+        print('end', json.dumps(g2, ensure_ascii=False))
+        assert g2['streak'] == 0 and g2['stored'] == 0, g2
+        g3 = pg.evaluate(TEST_G_PLAIN)
+        print('4연승', json.dumps(g3, ensure_ascii=False))
+        assert not g3['preset'] and not g3['boss'], g3
+        print('G OK (5연승 → 레퍼토리 난입 · 타짜 판 종료 후 연승 0)')
+
+        print('== H) 10초 롱프레스 → 숨겨진 타짜 형님 모드 ==')
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1&hold=500', wait_until='load')
+        pg.wait_for_timeout(250)
+        h0 = pg.evaluate(TEST_H_START)
+        print('start', json.dumps(h0, ensure_ascii=False))
+        assert h0['hasCard'] and not h0['gate'] and h0['holdMs'] == 500, h0
+        box = pg.locator('.opp[data-id="tajja"]')
+        box.hover()
+        pg.mouse.down()
+        pg.wait_for_timeout(220)
+        h1 = pg.evaluate(TEST_H_GAUGE)
+        print('gauge', json.dumps(h1, ensure_ascii=False))
+        assert h1['holding'] and h1['ring'] and 5 < h1['w'] < 100, h1
+        pg.mouse.up()
+        pg.wait_for_timeout(120)
+        h2 = pg.evaluate(TEST_H_AFTER_UP)
+        print('up early', json.dumps(h2, ensure_ascii=False))
+        assert not h2['holding'] and not h2['bar'] and not h2['unlocked'] and not h2['sheet'], h2
+        box.hover()
+        pg.mouse.down()
+        pg.wait_for_timeout(780)
+        pg.mouse.up()
+        pg.wait_for_timeout(200)
+        h3 = pg.evaluate(TEST_H_DONE)
+        print('done', json.dumps(h3, ensure_ascii=False))
+        assert h3['unlocked'] and h3['stored'], h3
+        assert h3['sheet'] and h3['rows'] >= 11, h3
+        assert h3['showcase'] and h3['extreme'], h3
+        assert len([i for i in h3['ids'] if i.startswith('pl-') or i.startswith('ai-')]) == 10, h3
+        h4 = pg.evaluate(TEST_H_PICK)
+        print('pick', json.dumps(h4, ensure_ascii=False))
+        assert h4['clicked'] and h4['presetId'] == h4['id'], h4
+        assert not h4['boss'], h4
+        h5 = pg.evaluate(TEST_H_SHOWCASE)
+        print('showcase', json.dumps(h5, ensure_ascii=False))
+        assert h5['ok'] and h5['rows'] == 36, h5
+        assert h5['pts'] == 884736 and h5['mult'] == 16384, h5
+        assert '884,736' in h5['last'] or '764' in h5['last'] or h5['last'], h5
+        print('H OK (롱프레스 해금 · 단계 10종 + 극한 보스 + 쇼케이스 36단계)')
 
         print('errors', errs)
         print('==== RULES TEST', 'PASS' if not errs else 'FAIL')

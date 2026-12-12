@@ -7,13 +7,21 @@
   "homepage": "https://github.com/PoeticEcho/pickle-matgo",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tests/rules_test.js && node tests/sim.js 400",
+    "test": "node tests/rules_test.js && node tests/tazza_presets.js && node tests/sim.js 400",
     "test:rules": "node tests/rules_test.js",
     "test:sim": "node tests/sim.js 400",
     "test:ai": "node tests/ai_h2h.js 2400",
     "test:ui": "python3 tests/ui_rules_test.py",
     "test:browser": "python3 tests/browser_smoke.py",
-    "test:bugfix": "python3 tests/ui_bugfix_test.py"
+    "test:bugfix": "python3 tests/ui_bugfix_test.py",
+    "test:tazza": "node tests/tazza_presets.js"
   },
-  "keywords": ["hwatu", "go-stop", "matgo", "card-game", "korean", "vanilla-js"]
+  "keywords": [
+    "hwatu",
+    "go-stop",
+    "matgo",
+    "card-game",
+    "korean",
+    "vanilla-js"
+  ]
 }

@@ -465,6 +465,122 @@ function loadLS(key, def) {
   } catch (e) { return Object.assign({}, def); }
 }
 function saveLS(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+/* ============================================================
+   전설의 타짜 형님 — 숨겨진 도전 모드
+     · 20종 세트(1~10단계 · 선공/후공) + 극한 보스 2종 + 884,736점 쇼케이스
+     · 5연승하면 다음 대국에 타짜 형님이 복수전으로 난입(레퍼토리 5종 순환)
+     · 홈의 타짜 피클 카드를 10초 꾹 누르면 해금(localStorage 저장)
+   ============================================================ */
+const LS_UNLOCK = 'pickle_matgo_tajja_unlock';
+const LS_STREAK = 'pickle_matgo_streak';
+const LS_BOSS_CYCLE = 'pickle_matgo_boss_cycle';
+const STREAK_NEED = 5;
+const HOLD_MS = (() => { const m = /[?&]hold=(\d+)/.exec(location.search); return m ? Math.max(150, +m[1]) : 10000; })();
+function readNum(key, def) {
+  try { const n = parseInt(localStorage.getItem(key) || '', 10); return isFinite(n) ? n : def; } catch (e) { return def; }
+}
+function writeNum(key, n) { try { localStorage.setItem(key, String(n)); } catch (e) {} }
+let tazzaUnlocked = (() => {
+  try { return JSON.parse(localStorage.getItem(LS_UNLOCK) || '{}').unlocked === true; } catch (e) { return false; }
+})();
+let winStreak = Math.max(0, readNum(LS_STREAK, 0));
+let bossCycle = Math.max(0, readNum(LS_BOSS_CYCLE, 0));
+const TAZZA_OK = typeof TAZZA !== 'undefined' && TAZZA && TAZZA.aiFirst;
+/* 다음 대국의 선공 — 이전 판 승자가 선 (없으면 유저 선) */
+function expectedFirst() { return nextFirst === 'ai' ? 'ai' : 'player'; }
+function bossPresetFor(first, cycle) {
+  if (!TAZZA_OK) return null;
+  try { return TAZZA.pickTazzaPreset(TAZZA, first, cycle); } catch (e) { return null; }
+}
+function unlockTajja() {
+  tazzaUnlocked = true;
+  try { localStorage.setItem(LS_UNLOCK, JSON.stringify({ unlocked: true, at: Date.now() })); } catch (e) {} 
+}
+/* 5연승 복수전 난입 배너 — 오락실 보스 등장 연출 */
+async function showBossIntro(preset) {
+  const box = $('#bossIntro');
+  if (!box) return;
+  $('#bossStage').textContent = preset ? (preset.title || '') : '';
+  box.classList.remove('hidden', 'on');
+  void box.offsetWidth;
+  box.classList.add('on');
+  sfx('go');
+  buzz(MT_FAST ? 10 : 40);
+  await sleep(MT_FAST ? 40 : 2600);
+  box.classList.remove('on');
+  box.classList.add('hidden');
+  fxClear();
+  flash('타짜 형님 난입!');
+}
+
+/* ---------- 숨겨진 도전 화면(1~10단계 + 극한 보스 + 쇼케이스) ---------- */
+function stageRow(p, tag) {
+  return '<button class="stage-row" data-preset="' + esc(p.id) + '">' +
+    '<span class="s-no">' + (p.stage ? p.stage : '👑') + '</span>' +
+    '<span class="s-txt"><b>' + esc(p.title) + '</b><small>' + esc(p.tier || '') + '</small></span>' +
+    '<span class="s-go">' + tag + '</span></button>';
+}
+function stagesHtml(first) {
+  const list = TAZZA.pool(first);
+  const ex = TAZZA.extremeBoss(first);
+  const rows = list.slice().sort((a, b) => a.stage - b.stage).map(p => stageRow(p, '도전')).join('');
+  return '<h3>👑 전설의 타짜 형님</h3>' +
+    '<p class="sub">1~10단계 중 골라 도전하세요 — 단계마다 타짜의 패가 다릅니다.<br>“아우님들이 자꾸 기죽어서 내가 직접 왔다”</p>' +
+    '<div class="tz-toggle" id="tzToggle">' +
+    '<button class="tz-t' + (first === 'player' ? ' on' : '') + '" data-first="player">유저 선공</button>' +
+    '<button class="tz-t' + (first === 'ai' ? ' on' : '') + '" data-first="ai">타짜 선공</button>' +
+    '</div>' +
+    '<div class="stage-list">' + rows + '</div>' +
+    (ex ? '<div class="stage-sec">번외 · 초장기 난공불락 보스</div><div class="stage-list">' + stageRow(ex, '보스') + '</div>' : '') +
+    '<button class="showcase-btn" id="showcaseBtn">🏆 극한 쇼케이스 · 이론상 최고점 <b>884,736점</b> <small>(16,384배)</small></button>' +
+    '<div class="btns"><button class="btn2 ghost" id="tzClose">닫기</button></div>';
+}
+function openTajjaStages(firstOpt) {
+  let first = firstOpt === 'ai' || firstOpt === 'player' ? firstOpt : expectedFirst();
+  const sh = openSheet(stagesHtml(first));
+  const pick = (preset) => { closeSheet(); sfx('tap'); startGame({ preset: preset }); };
+  const bind = () => {
+    $$('.stage-row', sh).forEach(b => b.addEventListener('click', () => {
+      const p = TAZZA.every().filter(x => x.id === b.dataset.preset)[0];
+      if (p) pick(p);
+    }));
+    $('#showcaseBtn', sh).addEventListener('click', () => { sfx('tap'); showShowcase(); });
+    $('#tzClose', sh).addEventListener('click', () => { sfx('tap'); closeSheet(); });
+    $$('.tz-t', sh).forEach(b => b.addEventListener('click', () => {
+      sfx('tap');
+      first = b.dataset.first;
+      closeSheet();
+      openTajjaStages(first);
+    }));
+  };
+  bind();
+}
+/* 884,736점(16,384배) 이론상 최고점 — 36단계 타임라인 쇼케이스 */
+function showShowcase() {
+  if (!TAZZA_OK || !TAZZA.showcase) { toast('쇼케이스 데이터를 불러오지 못했습니다'); return; }
+  const d = TAZZA.showcase, r = d.result || {};
+  const who = s => (s.who === 'player' ? '피클맨' : s.who === 'ai' ? '타짜' : '–');
+  const rows = d.steps.map(s => {
+    const badges = [s.go ? s.go + '고' : '', s.shake ? '흔들' : '', s.bomb ? '폭탄' : ''].filter(Boolean).map(t => '<i>' + t + '</i>').join('');
+    return '<div class="sc-row' + (s.who === 'ai' ? ' ai' : '') + '">' +
+      '<span class="sc-i">' + (s.i + 1) + '</span>' +
+      '<span class="sc-w">' + esc(who(s)) + '</span>' +
+      '<span class="sc-a">' + esc(s.label) + (s.name ? ' · ' + esc(s.name) : '') + (s.tags && s.tags.length ? ' <em>' + esc(s.tags.join(' ')) + '</em>' : '') + '</span>' +
+      '<span class="sc-s">' + s.p + ' : ' + s.a + '</span>' + (badges ? '<span class="sc-b">' + badges + '</span>' : '') + '</div>';
+  }).join('');
+  const mults = (r.mults || []).map(m => '<span class="tg">' + esc(m) + ' ×2</span>').join('');
+  const body = '<h3>🏆 극한 쇼케이스</h3>' +
+    '<p class="sub">50장 <b>이론상 최고점</b> · ' + d.steps.length + '단계 전 턴 50장 불변식 통과<br>' +
+    '기본 ' + (r.base || 0) + '점 → ' + (r.goN || 0) + '고 ×' + (r.goMult || 1) + ' → <b>총 ' + fmt(r.totalMultiplier || 16384) + '배</b> = <b>' + fmt(d.pts) + '점</b><br>' +
+    '<small>판돈 100원이면 ' + fmt(d.amountAtStake100) + '원 상당 (직접 치는 대국이 아니라 수순 리플레이입니다)</small></p>' +
+    (mults ? '<div class="tagline">' + mults + '</div>' : '') +
+    '<div class="sc-list">' + rows + '</div>' +
+    '<div class="btns"><button class="btn2 ghost" id="scClose">닫기</button></div>';
+  const sh = openSheet(body);
+  $('#scClose', sh).addEventListener('click', () => { sfx('tap'); closeSheet(); });
+}
+
 let profile = loadLS(LS_KEY.profile, DEF_PROFILE);
 let stats = loadLS(LS_KEY.stats, DEF_STATS);
 let settings = loadLS(LS_KEY.settings, DEF_SETTINGS);
@@ -1099,6 +1215,11 @@ function renderHome() {
   $('#bonusVal').textContent = settings.bonus ? 'ON' : 'OFF';
   $('#soundVal').textContent = settings.sound ? 'ON' : 'OFF';
   $('#optDiff').style.opacity = settings.opp === 'magic' ? '1' : '.55';
+  /* 연승 표시 · 해금된 숨겨진 도전 입구 */
+  const chip = $('#streakChip');
+  if (chip) { chip.classList.toggle('hidden', winStreak <= 0); const b = chip.querySelector('b'); if (b) b.textContent = winStreak; }
+  const gate = $('#tajjaGate');
+  if (gate) gate.classList.toggle('hidden', !tazzaUnlocked);
 }
 
 /* ---------------- 게임 상태 ---------------- */
@@ -1641,6 +1762,13 @@ function renderGameStatic() {
   $('#myNameG').textContent = profile.nick;
   $('#aiTag').textContent = PICKLES[opp.key].label + ' · ' + (DIFF_LABEL[S.diff] || '보통');
   $('#gTitle').innerHTML = opp.name + '<em>' + (DIFF_LABEL[S.diff] || '보통') + '</em>';
+  if (S.preset) {
+    /* 타짜 형님 프리셋 — 단계 이름과 판을 보여 준다 */
+    const name = S.boss ? '타짜 형님' : '전설의 타짜';
+    $('#aiName').textContent = name;
+    $('#aiTag').textContent = esc(S.presetTier || '타짜 프리셋');
+    $('#gTitle').innerHTML = esc(name) + '<em>' + esc(S.presetTitle || '') + '</em>';
+  }
   $('#gMoney').textContent = fmt(stats.money);
   $('#btnSound').textContent = settings.sound ? '🔊' : '🔇';
 }
@@ -1657,10 +1785,18 @@ function goHome() {
   renderHome();
 }
 
-async function startGame() {
+async function startGame(opt) {
   sfx('tap');
   hideGoPop();
   closeSheet();
+  /* 타짜 형님 프리셋 — 5연승 난입이면 레퍼토리에서, 아니면 고른 단계 */
+  let preset = (opt && opt.preset) ? opt.preset : null;
+  let boss = false;
+  if (!preset && TAZZA_OK && winStreak >= STREAK_NEED) {
+    preset = bossPresetFor(expectedFirst(), bossCycle);
+    boss = !!preset;
+    if (boss) { bossCycle++; writeNum(LS_BOSS_CYCLE, bossCycle); }
+  }
   if (stats.money < settings.stake) {
     stats.money = 10000;
     saveLS(LS_KEY.stats, stats);
@@ -1668,10 +1804,17 @@ async function startGame() {
   }
   const opp = OPPS.find(o => o.id === settings.opp) || OPPS[0];
   const firstOpt = (nextFirst === 'me' || nextFirst === 'ai') ? nextFirst : undefined;
-  S = MATGO.createGame({ bonus: settings.bonus, first: firstOpt });
-  /* 홈에서 고른 난이도가 그대로 AI에 적용되게 한다(상대 카드를 고르면 settings.diff가 그 상대 기본값이 된다) */
-  S.diff = settings.diff || opp.diff;
-  S.oppId = opp.id;
+  if (preset) {
+    S = MATGO.createGame({ preset: preset });
+    S.diff = 'hard';
+    S.oppId = 'tajja';
+    S.boss = boss;
+  } else {
+    S = MATGO.createGame({ bonus: settings.bonus, first: firstOpt });
+    /* 홈에서 고른 난이도가 그대로 AI에 적용되게 한다(상대 카드를 고르면 settings.diff가 그 상대 기본값이 된다) */
+    S.diff = settings.diff || opp.diff;
+    S.oppId = opp.id;
+  }
   S.stake = settings.stake;
   S.awaiting = false;
   vlogStart();
@@ -1683,6 +1826,8 @@ async function startGame() {
   render();
   setHint('대국 시작!');
   await sleep(380);
+  if (!S) return;
+  if (preset && boss) await showBossIntro(preset);
   if (!S) return;
   if (S.over && S.overReason === 'chongtong') { await finishChongtong(); return; }
   if (S.pending && S.pending.kind === 'chongtong') {
@@ -2557,6 +2702,18 @@ function finishRound(winner, reason) {
   if (playerWon) stats.wins++; else stats.losses++;
   if (r.wd.total > stats.best) stats.best = r.wd.total;
   saveLS(LS_KEY.stats, stats);
+  /* 연승 · 타짜 형님 복수전 — 타짜 판이 끝나면 연승은 0으로 돌아간다 */
+  if (S.preset) {
+    winStreak = 0;
+    writeNum(LS_STREAK, 0);
+  } else if (playerWon) {
+    winStreak++;
+    writeNum(LS_STREAK, winStreak);
+    if (winStreak === STREAK_NEED) toast('🔥 ' + STREAK_NEED + '연승! 다음 판, 타짜 형님이 직접 온다');
+  } else {
+    winStreak = 0;
+    writeNum(LS_STREAK, 0);
+  }
   r.amount = amount;
   r.bonusMoney = bonusMoney;
   r.before = before;
@@ -2619,7 +2776,7 @@ async function showResult() {
   const title = win ? '승리!' : '패배';
   let rows = '';
   const row = (k, v, cls) => '<div class="row ' + (cls || '') + '"><span class="k">' + k + '</span><b>' + v + '</b></div>';
-  const oppName = OPPS.find(o => o.id === S.oppId).name;
+  const oppName = S.boss ? '타짜 형님' : (OPPS.find(o => o.id === S.oppId) || OPPS[0]).name;
   const wName = r.winner === 'me' ? '나' : oppName;
   if (r.peok3) {
     rows += r.peok3.consecutive
@@ -2711,6 +2868,59 @@ function showJokbo() {
 }
 
 /* ---------------- 입력 연결 ---------------- */
+/* ---------- 고수(타짜 피클) 카드 10초 롱프레스 → 숨겨진 모드 해금 ---------- */
+function bindTajjaHold() {
+  const grid = $('#oppGrid');
+  if (!grid || grid.dataset.holdBound) return;
+  grid.dataset.holdBound = '1';
+  let cardEl = null, startAt = 0, raf = 0, done = false, fired = false;
+  function clearHold() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (cardEl) {
+      cardEl.classList.remove('holding', 'hold-done');
+      const b = cardEl.querySelector('.hold-bar'); if (b) b.remove();
+      const r = cardEl.querySelector('.hold-ring'); if (r) r.remove();
+      cardEl.style.removeProperty('--shake');
+    }
+    cardEl = null; startAt = 0; done = false;
+  }
+  function tick() {
+    if (!cardEl) return;
+    const p = Math.min(1, (performance.now() - startAt) / HOLD_MS);
+    const b = cardEl.querySelector('.hold-bar > i'); if (b) b.style.width = (p * 100).toFixed(1) + '%';
+    const r = cardEl.querySelector('.hold-ring'); if (r) r.style.setProperty('--p', (p * 360).toFixed(0) + 'deg');
+    cardEl.style.setProperty('--shake', (p * p * 3.2).toFixed(2) + 'px');
+    if (p >= 1) { done = true; unlockByHold(); return; }
+    raf = requestAnimationFrame(tick);
+  }
+  function unlockByHold() {
+    fired = true;
+    if (cardEl) cardEl.classList.add('hold-done');
+    unlockTajja();
+    sfx('win');
+    flash('타짜 형님 해금!');
+    buzz(MT_FAST ? 5 : 30);
+    toast('전설의 타짜 형님이 문을 열었습니다');
+    setTimeout(() => { clearHold(); renderHome(); openTajjaStages(); }, MT_FAST ? 20 : 700);
+  }
+  grid.addEventListener('pointerdown', ev => {
+    const c = ev.target && ev.target.closest ? ev.target.closest('.opp[data-id="tajja"]') : null;
+    if (!c || done) return;
+    if (ev.button != null && ev.button > 0) return;
+    clearHold();
+    cardEl = c; startAt = performance.now();
+    c.classList.add('holding');
+    c.insertAdjacentHTML('beforeend', '<span class="hold-ring"></span><span class="hold-bar"><i></i></span>');
+    try { if (ev.pointerId != null && c.setPointerCapture) c.setPointerCapture(ev.pointerId); } catch (e) {}
+    raf = requestAnimationFrame(tick);
+  });
+  const stop = () => { if (fired) { fired = false; return; } clearHold(); };
+  grid.addEventListener('pointerup', stop);
+  grid.addEventListener('pointercancel', stop);
+  grid.addEventListener('pointerleave', stop);
+}
+
 function bindHome() {
   $('#charPick').addEventListener('click', e => {
     const b = e.target.closest('.char-opt');
@@ -2786,6 +2996,9 @@ function bindHome() {
   });
   $('#optJokbo').addEventListener('click', showJokbo);
   $('#startBtn').addEventListener('click', () => startGame());
+  bindTajjaHold();
+  const gate = $('#tajjaGate');
+  if (gate) gate.addEventListener('click', () => { sfx('tap'); openTajjaStages(); });
   $('#resetStats').addEventListener('click', async () => {
     const r = await modal({
       title: '전적 초기화',
