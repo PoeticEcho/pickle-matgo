@@ -538,6 +538,9 @@ button:disabled{cursor:default;}
 .czc .czempty{font-size:8px; color:#6d7364; align-self:center; padding-left:1px;}
 
 .my-zone{grid-area:me; display:flex; flex-direction:column; gap:3px; min-width:0;}
+/* 선택 창이 떠 있는 동안의 하단 패·버튼 — 눌리지 않는다는 걸 보이게 */
+#myHand.locked .hcard{pointer-events:none; filter:brightness(.72) saturate(.75);}
+#myHand.locked{opacity:.92;}
 .my-head{display:flex; align-items:center; gap:6px;}
 .my-meta{flex:1; min-width:0; display:flex; align-items:center; gap:6px; line-height:1.15;}
 .my-meta b{font-family:var(--font-title); font-size:12.5px; color:#f6efdd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
@@ -650,9 +653,10 @@ button:disabled{cursor:default;}
 
 /* go/stop — 바닥 영역 안에서만 뜨는 콤팩트 판 (흐림·전체 차단 없음) */
 .go-pop{
-  position:absolute; inset:0; z-index:34; display:flex; align-items:center; justify-content:center;
+  position:absolute; inset:0; z-index:58; display:flex; align-items:center; justify-content:center;
   padding:2px 3px; pointer-events:none;
 }
+/* 선택 창은 비행 레이어(#fxLayer z56)보다 위 — 날아가는 패가 창을 가리지 않는다 */
 .go-pop.hidden{display:none !important;}
 .go-pop-inner{
   pointer-events:auto; width:min(100%, 336px); max-height:100%; overflow:auto; -webkit-overflow-scrolling:touch;
@@ -682,6 +686,9 @@ button:disabled{cursor:default;}
 .gp-b:active{transform:translateY(1px);}
 .gp-b:disabled{opacity:.45;}
 .gp-pick{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:7px;}
+.gp-cancel{margin-top:6px; display:flex; justify-content:center;}
+.gp-cancelb{font-size:10px; color:#cbbb9d; padding:4px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05);}
+.gp-cancelb:active{background:rgba(244,221,168,.16);}
 .gp-card{display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 5px; border-radius:11px; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.12);}
 .gp-card .ci{width:36px; height:59px; border-radius:3px; box-shadow:0 2px 6px rgba(0,0,0,.45);}
 .gp-card small{font-size:9.5px; color:#c6b99f;}
@@ -816,11 +823,14 @@ button:disabled{cursor:default;}
 }
 #toast.on{opacity:1; transform:translate(-50%,0);}
 /* 결과·안내 창이 떠 있는 동안의 토스트 — 창 안 버튼을 덮지 않도록 화면 위쪽에서 내려온다 */
-body.sheet-open #toast{
+body.sheet-open #toast,
+/* 바닥 안 선택 창(고/스톱·바닥패 선택·국진)이 떠 있을 때도 위쪽으로 — 내 이름줄·패를 덮지 않게 */
+body.pop-open #toast{
   top:calc(10px + env(safe-area-inset-top)); bottom:auto;
   transform:translate(-50%,-8px); max-width:min(92vw, 430px);
 }
-body.sheet-open #toast.on{transform:translate(-50%,0);}
+body.sheet-open #toast.on,
+body.pop-open #toast.on{transform:translate(-50%,0);}
 #flash{
   position:fixed; left:50%; top:44%; transform:translate(-50%,-50%) scale(.8); z-index:70; pointer-events:none;
   font-family:var(--font-title); font-size:46px; color:#ffe3a3; text-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 26px rgba(255,200,110,.7);

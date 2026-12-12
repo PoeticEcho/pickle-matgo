@@ -1111,11 +1111,23 @@ function setHint(t, hot) {
   el.textContent = t || '';
   el.classList.toggle('you', !!hot);
 }
+/* 바닥 안 선택 창(고/스톱·바닥패 선택·국진)이 떠 있는 동안을 body 로 표시한다.
+   창이 떠 있으면 토스트는 위쪽으로, 하단 손패·폭탄·덱은 잠긴다(선택 창을 덮지 않게). */
+function setPopOpen(on) { document.body.classList.toggle('pop-open', !!on); }
+/* 바닥패 선택 창의 취소 처리 — 다른 수가 들어오거나 판이 끝나면 창을 닫는다 */
+let pickPanelCancel = null;
+function cancelPickPanel() {
+  const f = pickPanelCancel;
+  pickPanelCancel = null;
+  if (f) f();
+}
 function hideGoPop() {
   const pop = $('#goPop');
   if (pop) pop.classList.add('hidden');
   const inner = $('#goPopInner');
   if (inner) inner.innerHTML = '';
+  setPopOpen(false);
+  pickPanelCancel = null;
 }
 
 /* ---------------- 검증 로그 ---------------- */
@@ -1206,6 +1218,10 @@ function waitForMove() {
 }
 function submitMove(mv) {
   if (!S || !S.awaiting || S.over) return;
+  /* 어떤 수든 들어오면 열려 있던 바닥패 선택 창은 먼저 정리한다 */
+  cancelPickPanel();
+  pickPanelCancel = null;
+  S.picking = false;
   const r = moveResolver;
   S.awaiting = false;
   moveResolver = null;
@@ -1536,6 +1552,9 @@ function render() {
   const act = can ? legalFor('me') : null;
   const flipOnly = !!(act && act.flipOnly);
   const shMonths = (can && !flipOnly) ? shakeMonths('me') : [];
+  /* 선택 창이 떠 있는 동안 하단 hand는 잠긴 모습으로 — 눌러도 아무 일이 없다 */
+  hand.classList.toggle('locked', !!S.picking);
+  hand.setAttribute('aria-disabled', S.picking ? 'true' : 'false');
   hand.innerHTML = S.hands.me.map(c => {
     if (c.kind === 'bomb') {
       return '<button class="card hcard bombcard' + (flipOnly ? ' playable' : '') + '" data-id="' + c.id + '" aria-label="폭탄 패 — 뒤집기 전용">' +
@@ -1601,7 +1620,7 @@ function updateScores(ov) {
 }
 function updateButtons() {
   if (!S) return;
-  const can = !!S.awaiting && !S.over;
+  const can = !!S.awaiting && !S.over && !S.picking;
   const sh = can && canShake('me');
   $('#btnShake').disabled = !sh;
   $('#btnShake').classList.toggle('on', sh);
@@ -1730,7 +1749,16 @@ async function playTurn(p) {
   /* 턴 연출 동안 바닥 배치·점수판 숫자를 잡아 둔다 */
   FXT = fxTurnBegin();
   try {
-    return await applyTurn(p, action, snap, pre, actInfo);
+    const res = await applyTurn(p, action, snap, pre, actInfo);
+    /* 화면과 상태가 어긋난 수(이미 없어진 패 등) — 판을 멈추지 않고 같은 차례를 다시 묻는다 */
+    if (res === 'reject') {
+      if (p === 'me' && S && !S.over) {
+        setHint('방금 고른 패를 낼 수 없어 다시 고릅니다', true);
+        return true;
+      }
+      return false;
+    }
+    return res;
   } finally {
     fxTurnEnd();
   }
@@ -1741,7 +1769,7 @@ async function applyTurn(p, action, snap, pre, actInfo) {
   const st = MATGO.play(S, p, action, p === 'ai' ? { autoPick: (cands) => MATGO.aiBest(cands, S, p) } : null);
   const accepted = !!(st.events.length || st.pending);
   vlogStep('play', actInfo, st.events, pre, { accepted: accepted, endTurn: !!st.endTurn, awaitingPick: !!st.pending });
-  if (!accepted) return false;
+  if (!accepted) return 'reject';
   fxDests(st.events);
   render();
   await animateEvents(st.events, snap);
@@ -2006,14 +2034,16 @@ async function animHandPath(e, list, i, snap, skip) {
     await fxSleep(30);
     return;
   }
-  /* 4) 맞은 패부터 한 장씩 짧은 시차로 점수판에 터라락 */
+  /* 4) 맞은 패부터 한 장씩 짧은 시차로 점수판에 터라락
+     내가 낸 패는 바닥에 내려앉은 그 자리에서 올라간다 — 손 쪽으로 되돌아갔다가 날면
+     카드가 한 장 더 오가는 것처럼 보인다 */
   const jobs = [];
   partners.forEach((j, k) => {
     const pc = list[j].card;
     if (skip) skip.add(j);
     jobs.push(fxTakeOff(pc, p, (snap.map && snap.map[pc.id]) || partnerRect, 18 + k * 55, k === 0 ? pg : null));
   });
-  jobs.push(fxTakeOff(card, p, g.from, 18 + partners.length * 55, g));
+  jobs.push(fxTakeOff(card, p, target, 18 + partners.length * 55, g));
   await Promise.all(jobs);
   if (pg && pg.wrap.isConnected) pg.wrap.remove();
 }
@@ -2082,7 +2112,8 @@ async function animFlipPath(e, list, i, snap, skip) {
     if (skip) skip.add(j);
     jobs.push(fxTakeOff(pc, p, (snap.map && snap.map[pc.id]) || partnerRect, 18 + k * 55, k === 0 ? pg : null));
   });
-  jobs.push(fxTakeOff(card, p, g.from, 18 + partners.length * 55, g));
+  /* 뒤집은 패도 바닥에 내려앉은 자리에서 점수판으로 — 덱 쪽으로 되돌아가지 않는다 */
+  jobs.push(fxTakeOff(card, p, target, 18 + partners.length * 55, g));
   await Promise.all(jobs);
   if (pg && pg.wrap.isConnected) pg.wrap.remove();
 }
@@ -2336,6 +2367,7 @@ function askGoStop(total, goN, canGo) {
       '<button class="gp-b stop" data-v="stop"><b>스톱</b><small>지금 승리 · ' + winPts + '점</small></button>' +
       '</div>';
     $('#goPop').classList.remove('hidden');
+    setPopOpen(true);
     $$('.gp-b[data-v]', inner).forEach(b => b.addEventListener('click', () => {
       sfx('tap');
       hideGoPop();
@@ -2343,25 +2375,33 @@ function askGoStop(total, goN, canGo) {
     }));
   });
 }
-function pickFloorPanel(cards, title, flipCard) {
+function pickFloorPanel(cards, title, flipCard, opt) {
+  opt = opt || {};
   return new Promise(resolve => {
     const fl = $('#flash');
     if (fl) fl.classList.remove('on');
     const bb = $('#bubble');
     if (bb) bb.classList.remove('on');
     const inner = $('#goPopInner');
+    const done = (v) => { pickPanelCancel = null; hideGoPop(); resolve(v); };
     inner.innerHTML = '<div class="gp-top"><b class="gp-title">' + esc(title) + '</b></div>' +
       (flipCard ? '<div class="gp-flip">' + cardImg(flipCard) + '<small>뒤집은 패 — ' + MONTH_NAMES[flipCard.month] + ' ' + KIND_NAMES[flipCard.kind] + '</small></div>' : '') +
       '<div class="gp-pick">' + cards.map(c =>
         '<button class="gp-card" data-id="' + c.id + '">' + cardImg(c) + '<small>' + MONTH_NAMES[c.month] + ' ' + KIND_NAMES[c.kind] + '</small></button>'
-      ).join('') + '</div>';
+      ).join('') + '</div>' +
+      /* 손패로 낸 패의 선택은 취소할 수 있다 — 아차 싶을 때 다른 수(폭탄 등)를 고를 수 있게.
+         뒤집은 패의 선택(pending)은 엔진이 선택을 기다리므로 취소가 없다. */
+      (opt.cancel ? '<div class="gp-cancel"><button class="gp-cancelb" data-v="cancel">취소 — 다른 패 고르기</button></div>' : '');
     $('#goPop').classList.remove('hidden');
+    setPopOpen(true);
+    pickPanelCancel = () => done(null);
     $$('.gp-card', inner).forEach(b => b.addEventListener('click', () => {
       sfx('tap');
       const c = cards.find(x => x.id === b.dataset.id) || cards[0];
-      hideGoPop();
-      resolve(c);
+      done(c);
     }));
+    const cb = $('.gp-cancelb', inner);
+    if (cb) cb.addEventListener('click', () => { sfx('tap'); done(null); });
   });
 }
 
@@ -2384,6 +2424,7 @@ function gukjinPanel(card, yDetail, dDetail) {
       '<button class="gp-b gp-gukb sd" data-v="double"><b>쌍피</b><small>피 2장 · 지금 ' + dt + '점</small></button>' +
       '</div>';
     $('#goPop').classList.remove('hidden');
+    setPopOpen(true);
     $$('.gp-b[data-v]', inner).forEach(b => b.addEventListener('click', () => {
       sfx('tap');
       const v = b.dataset.v === 'double' ? 'double' : 'yeol';
@@ -2675,17 +2716,22 @@ function bindGame() {
     if (card.month === 0) { submitMove({ kind: 'bonus', id: card.id }); return; }
     const ms = S.floor.filter(c => c.month === card.month);
     if (ms.length === 2) {
+      /* 바닥 두 장 중 하나를 고르는 동안에는 손패·폭탄·흔들기·덱이 모두 잠긴다(겹침 방지) */
       S.picking = true;
-      const chosen = await pickFloorPanel(ms, MONTH_NAMES[card.month] + ' 패가 바닥에 두 장 — 어느 것을 가져올까요?');
+      render();
+      const chosen = await pickFloorPanel(ms, MONTH_NAMES[card.month] + ' 패가 바닥에 두 장 — 어느 것을 가져올까요?', null, { cancel: true });
       S.picking = false;
-      if (!chosen || !S || !S.awaiting) return;
+      render();
+      if (!chosen) return;                       /* 취소 — 다른 수를 고른다 */
+      if (!S || !S.awaiting || S.over) return;   /* 그새 판이 넘어갔으면 버린다 */
+      if (!S.hands.me.some(c => c.id === card.id)) return;   /* 이미 없어진 패면 내지 않는다 */
       submitMove({ kind: 'card', id: card.id, pick: chosen.id });
       return;
     }
     submitMove({ kind: 'card', id: card.id });
   });
   $('#btnShake').addEventListener('click', () => {
-    if (!S || !S.awaiting || !canShake('me')) return;
+    if (!S || !S.awaiting || S.picking || !canShake('me')) return;
     sfx('tap');
     const ms = shakeMonths('me');
     if (ms.length <= 1) { submitMove({ kind: 'shake', month: ms[0] }); return; }
@@ -2697,7 +2743,7 @@ function bindGame() {
     }));
   });
   $('#btnBomb').addEventListener('click', async () => {
-    if (!S || !S.awaiting) return;
+    if (!S || !S.awaiting || S.picking) return;
     const opts = bombOptions();
     if (!opts.length) return;
     sfx('tap');

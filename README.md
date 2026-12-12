@@ -95,6 +95,7 @@ pickle-matgo/
 │   ├── rules_test.js     규칙 단위 검증 (독박 · 3연뻑/비연속 3뻑 · 바닥 총통 · 무작위 2000국)
 │   ├── sim.js            특수 규칙 단위 검증(폭탄·수류탄·뻑·따닥·판쓸이·쪽) + 자동 대국 시뮬레이션(카드 50장 무결성)
 │   ├── ui_rules_test.py  화면에서 실제로 도는 규칙 검증 (Playwright)
+│   ├── ui_bugfix_test.py 선택 창 잠금·겹침·가져가기 연출 회귀 검증 (Playwright)
 │   └── browser_smoke.py  콘솔 에러·카드 50장·폰트·대국 진행·로그 JSON·레이아웃·파비콘·robots·sitemap 스모크 (Playwright)
 ├── package.json          테스트 실행 스크립트
 ├── LICENSE               CC BY-SA 4.0 (화투패 에셋 포함)
@@ -125,6 +126,7 @@ npm test
 pip install playwright && playwright install chromium
 
 python3 tests/ui_rules_test.py                    # 화면에서 도는 규칙(고/스톱·쪽+판쓸이·뻑 먹기)
+python3 tests/ui_bugfix_test.py                    # 선택 창 잠금·취소·겹침(z순서)·가져가기 연출
 python3 tests/browser_smoke.py --shots ./shots     # 콘솔 에러 0 · 카드 50장 · 데스크톱/모바일 대국 한 판
 ```
 
@@ -133,6 +135,7 @@ python3 tests/browser_smoke.py --shots ./shots     # 콘솔 에러 0 · 카드 5
 - `tests/rules_test.js` — 46/46 통과
 - `tests/sim.js` — 47/47 통과 · 자동 대국 400판 문제 0 · 매 단계 카드 50장(또는 48장) 보존
 - `tests/ui_rules_test.py` — A/B/C 전부 통과 · 콘솔 에러 0
+- `tests/ui_bugfix_test.py` — A~E 전부 통과 · 콘솔 에러 0 (바닥 두 장 선택 중 하단 조작 잠금 · 취소 뒤 폭탄 · 선택 창이 비행 카드를 덮음 · 낸 패가 손으로 되돌아가지 않음 · 거절된 수 뒤에도 판이 멈추지 않음)
 - `tests/browser_smoke.py` — 1440×900 · 390×844에서 콘솔 에러·404 0 · 카드 50장 로드 · 대국 시작→결과 창까지 정상 · 가로 스크롤 없음 · 검증 로그 JSON 내려받기 · 새로고침 뒤 전적 유지 · canonical·파비콘 6종·robots.txt·sitemap.xml 200
 
 `?fast=1`을 붙이면 연출이 6ms로 줄어 빠르게 확인할 수 있습니다(`index.html?fast=1`).
