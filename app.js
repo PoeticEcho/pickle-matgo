@@ -1104,6 +1104,7 @@ function renderHome() {
 let S = null;              /* MATGO 상태 */
 let moveResolver = null;   /* 내 차례 입력 대기 */
 let nagariMult = 1;        /* 나가리 누적 배수 — 다음 판에 적용 */
+let nextFirst = null;      /* 이전 판 승자 — 다음 판 선공 (나가리 시 이전 선 유지) */
 
 function setHint(t, hot) {
   const el = $('#turnHint');
@@ -1664,7 +1665,8 @@ async function startGame() {
     toast('보유금을 10,000원으로 리필했습니다');
   }
   const opp = OPPS.find(o => o.id === settings.opp) || OPPS[0];
-  S = MATGO.createGame({ bonus: settings.bonus });
+  const firstOpt = (nextFirst === 'me' || nextFirst === 'ai') ? nextFirst : undefined;
+  S = MATGO.createGame({ bonus: settings.bonus, first: firstOpt });
   S.diff = opp.diff;
   S.oppId = opp.id;
   S.stake = settings.stake;
@@ -2481,6 +2483,7 @@ function finishRound(winner, reason) {
   S.result = r;
   vlogEnd(reason, r);
   nagariMult = 1;
+  nextFirst = winner;
   say(playerWon ? 'lose' : 'win');
   render();
 }
@@ -2491,6 +2494,7 @@ function endExhaust() {
   stats.draws++;
   saveLS(LS_KEY.stats, stats);
   nagariMult = Math.min(64, nagariMult * 2);
+  nextFirst = S.first;
   S.result = {
     type: 'nagari',
     md: scoreDetail(S.captured.me),
@@ -2640,6 +2644,7 @@ function bindHome() {
   $('#oppGrid').addEventListener('click', e => {
     const b = e.target.closest('.opp');
     if (!b) return;
+    if (settings.opp !== b.dataset.id) nextFirst = null;
     settings.opp = b.dataset.id;
     const o = OPPS.find(x => x.id === settings.opp) || OPPS[0];
     settings.diff = o.diff;
@@ -2691,6 +2696,7 @@ function bindHome() {
       actions: [{ label: '초기화', value: 'yes', cls: 'red' }, { label: '취소', value: 'no', cls: 'ghost' }]
     });
     if (r === 'yes') {
+      nextFirst = null;
       stats = { wins: 0, losses: 0, draws: 0, best: 0, money: 10000 };
       saveLS(LS_KEY.stats, stats);
       renderHome();
