@@ -7,14 +7,19 @@
      · 뻑·자뻑·쪽·따닥·판쓰리·폭탄·수류탄·흔들기·총통·3뻑
      · 폭탄(3장+바닥1장)을 내면 낸 3장 대신 손패에 '폭탄 패'(뒤집기 전용) 2장이 생기고,
        수류탄(2장+바닥2장)이면 1장이 생긴다. 폭탄 패는 손패를 내지 않고 더미만 뒤집는다.
-     · 보너스패(쌍피): 손에서 내면 먹은 피로 가고 더미에서 한 장 받아 같은 차례 계속,
-       뒤집혀 나오면 먹고 한 장 더 뒤집는다
+     · 보너스패(쌍피): 손에서 내면 상대 피 1장을 빼앗고 먹은 피로 가며 더미에서 한 장 받아
+       같은 차례 계속, 뒤집혀 나오면 먹고 한 장 더 뒤집는다(그 패로 뻑이 나면 함께 바닥에 쌓인다)
      · 폭탄·수류탄을 쓴 차례에도 그 차례의 더미 1장은 낸 사람이 직접 뒤집는다
      · 판쓸이는 턴이 최종 종료될 때(finishTurn) 바닥·뻑 더미가 모두 비어 있으면 판정한다
      · 쌍피 분류: 11월 오동 쌍피(m11-02) · 12월 비 쌍피(m12-04) · 보너스 쌍피 2장 — 각 피 2장
      · 국진(m09-01): 먹은 직후 열끗 1장 / 쌍피(피 2장) 중 하나로 정한다(피클 룰)
        정하기 전까지는 열끗으로 세며, S.pending(kind:'gukjin')으로 선택을 요구한다
+     · 흔들기: 손에 같은 달 3장(바닥·뻑 더미에 그 달이 없음)이면 어느 차례에나, 여러 번
+       선언할 수 있다. 같은 달은 한 번만. 선언마다 ×2(2^shakeN)
+     · 마지막 손패(보너스·폭탄 제외 일반 패 1장)에서는 뻑과 쪽이 성립하지 않는다(따닥은 그대로)
      · 첫뻑 7점은 자기 첫 패 내기 차례에 난 뻑에만. 판쓸이는 마지막 손패 턴이면 피를 뺏지 않는다
+     · 총통: 시작 손패·보너스 드로우로 한 달 4장이면 총통(10점)과 들고치기 중 고를 수 있고,
+       바닥에 한 달 4장이면 즉시 종료(선 승리). S.pending(kind:'chongtong')으로 선택을 요구한다
    이 파일은 화면 없이 그대로 돌아간다(자동 대국 검증용).
    ===================================================================== */
 (function (root) {
@@ -124,9 +129,15 @@
     if (S.shakeN[p] > 0) list.push(['흔들기' + (S.shakeN[p] > 1 ? '×' + S.shakeN[p] : ''), Math.pow(2, S.shakeN[p])]);
     if (S.bombN[p] > 0) list.push(['폭탄' + (S.bombN[p] > 1 ? '×' + S.bombN[p] : ''), Math.pow(2, S.bombN[p])]);
     if (w.gwangPts > 0 && l.gwang.length === 0) list.push(['광박', 2]);
-    if (w.piPts > 0 && l.pi >= 1 && l.pi <= 7) list.push(['피박', 2]);
+    /* 피박 — 상대 피가 7장 이하면 2배(0장도 포함, 한게임 신맞고) */
+    if (w.piPts > 0 && l.pi <= 7) list.push(['피박', 2]);
     if (S.go[other(p)] > 0) list.push(['독박', 2]);
     return list;
+  }
+  function multProduct(S, p) {
+    var m = 1;
+    multListOf(S, p).forEach(function (x) { m *= x[1]; });
+    return m;
   }
 
   /* ---------------- 국면 만들기 ---------------- */
@@ -155,7 +166,8 @@
         captured: { me: [], ai: [] }, peoks: [],
         peokCount: { me: 0, ai: 0 }, peokStreak: 0, peokStack: { me: 0, ai: 0 },
         gukjinMode: { me: null, ai: null },
-        shakeN: { me: 0, ai: 0 }, bombN: { me: 0, ai: 0 },
+        shakeN: { me: 0, ai: 0 }, shaken: { me: [], ai: [] }, held: { me: [], ai: [] },
+        bombN: { me: 0, ai: 0 },
         bonusPts: { me: 0, ai: 0 }, peokPts: { me: 0, ai: 0 }, ttadakPts: { me: 0, ai: 0 },
         ttadakDone: false, peok3Consecutive: false, chongtongType: null,
         bombCardSeq: 0,
@@ -177,11 +189,19 @@
           S.peoks.push({ month: m, cards: three, by: null, turn: 0 });
         }
       }
-      /* 총통 — 처음 받은 손패에 한 달 네 장. 양쪽 모두면 선이 이긴다 */
+      /* 총통 — 처음 받은 손패에 한 달 네 장. 양쪽 모두면 선이 그대로 10점 승리.
+         한쪽만 총통이면 총통(10점)과 들고치기(계속) 중 고를 수 있어 S.pending으로 요구한다 */
       var chong = ['me', 'ai'].filter(function (p) { return !!monthCount(hands[p], 4); });
-      if (chong.length) {
-        var cw = chong.length === 2 ? (first === 'me' || first === 'ai' ? first : chong[0]) : chong[0];
+      if (chong.length >= 2) {
+        var cw = (first === 'me' || first === 'ai') ? first : chong[0];
         S.over = true; S.overReason = 'chongtong'; S.chongtong = cw; S.winner = cw; S.chongtongType = 'hand';
+      } else if (chong.length === 1) {
+        var cp = chong[0], cm = monthCount(hands[cp], 4);
+        S.held[cp].push(cm);                     /* 들고치기를 골라도 다시 묻지 않는다 */
+        S.pending = {
+          p: cp, kind: 'chongtong', month: cm, source: 'hand',
+          cards: hands[cp].filter(function (x) { return x.month === cm; })
+        };
       } else if (four) {
         /* 바닥 총통 — 바닥에 한 달 네 장이 깔리면 즉시 종료, 선의 승리(한게임 신맞고) */
         S.over = true; S.overReason = 'chongtong'; S.chongtong = first; S.winner = first; S.chongtongType = 'floor';
@@ -209,16 +229,19 @@
   }
 
   /* ---------------- 합법 수 ---------------- */
+  /* 흔들기 — 손에 같은 달 3장 이상, 바닥·뻑 더미에 그 달이 없고, 그 달을 아직 흔들지 않았으면
+     어느 차례에나 몇 번이든 선언할 수 있다(선언마다 ×2) */
   function shakeMonths(S, p) {
-    if (S.played[p] > 0 || S.shakeN[p] > 0) return [];   /* 한 판에 한 번 */
     var cnt = {}, order = [];
     S.hands[p].forEach(function (c) {
       if (!c.month) return;
       if (!cnt[c.month]) { cnt[c.month] = 0; order.push(c.month); }
       cnt[c.month]++;
     });
+    var done = (S.shaken && S.shaken[p]) || [];
     return order.filter(function (m) {
       if (cnt[m] < 3) return false;
+      if (done.indexOf(m) >= 0) return false;                                   /* 같은 달은 한 번만 */
       if (S.floor.some(function (x) { return x.month === m; })) return false;   /* 바닥에 그 달이 있으면 폭탄 쪽 */
       if (S.peoks.some(function (x) { return x.month === m; })) return false;
       return true;
@@ -357,11 +380,14 @@
   function flipPhase(S, p, st, ctx) {
     ctx = ctx || {};
     var ev = st.events, card = null, guard = 0;
+    /* 이번 뒤집기에서 먼저 나온 보너스패 — 바로 다음 패로 뻑이 나면 함께 바닥에 쌓인다 */
+    var drawnBonus = [];
     while (S.deck.length && guard++ < 12) {
       card = S.deck.pop();
       ev.push({ k: 'draw', p: p, card: card });
       if (isBonus(card)) {
         S.captured[p].push(card);
+        drawnBonus.push(card);
         move(ev, card, 'cap', p, { fromDeck: true, bonus: true });
         tag(ev, p, '보너스');
         card = null;
@@ -378,6 +404,12 @@
       if (pile) {
         pile.cards.push(card);
         move(ev, card, 'peok', p, { fromDeck: true });
+        /* 보너스패 뒤 뻑 — 그 보너스패도 뻑이 난 패들과 함께 바닥에 둔다 */
+        for (var b = 0; b < drawnBonus.length; b++) {
+          remove(S.captured[p], drawnBonus[b]);
+          pile.cards.push(drawnBonus[b]);
+          move(ev, drawnBonus[b], 'peok', p, { bonus: true });
+        }
         tag(ev, p, '뻑');
         return;
       }
@@ -420,13 +452,16 @@
     }
     if (matches.length === 1) {
       var m = matches[0];
+      /* 쪽 — 내가 이번 수에 바닥에 깔아 둔 패를 뒤집은 패로 받아 먹으면 상대 피 1장.
+         마지막 손패의 쪽은 피를 뺏지 않는다(한게임 신맞고). */
       var jok = (m.by === p && m.turn === S.turnNo);
       remove(S.floor, m);
       S.captured[p].push(card); S.captured[p].push(m);
       st.tookFloor = true;
       move(ev, card, 'cap', p, { fromDeck: true });
       move(ev, m, 'cap', p);
-      if (jok) { steal(S, other(p), p, 1, ev, 'jok', st); tag(ev, p, '쪽'); }
+      if (jok && !st.lastCard) { steal(S, other(p), p, 1, ev, 'jok', st); tag(ev, p, '쪽'); }
+      else if (jok) tag(ev, p, '쪽(마지막 패)');
       return;
     }
     if (matches.length === 2) {
@@ -496,7 +531,7 @@
 
     /* --- 바닥 1장 --- */
     if (matches.length === 1) {
-      if (fcard && fcard.month === M) {
+      if (fcard && fcard.month === M && !st.lastCard) {
         /* 뻑: 낸 패 + 바닥 1장 + 뒤집은 패 = 세 장이 바닥에 남는다 */
         remove(S.hands[p], card);
         remove(S.floor, matches[0]);
@@ -515,6 +550,7 @@
         if (!st.pending) finishTurn(S, p, st);
         return;
       }
+      /* 마지막 손패는 뻑이 성립하지 않는다 — 두 장을 그대로 먹고 뒤집기만 한다 */
       remove(S.hands[p], card);
       remove(S.floor, matches[0]);
       S.captured[p].push(card); S.captured[p].push(matches[0]);
@@ -577,7 +613,7 @@
     var st = {
       events: [], p: p, auto: (opt && opt.autoPick) || null,
       endTurn: false, pending: null, tookFloor: false, madePeok: false,
-      stoleThisTurn: false, sweptThisTurn: false
+      stoleThisTurn: false, sweptThisTurn: false, lastCard: false
     };
     if (!S || S.over || S.pending || S.turn !== p || !action) return st;
     var ev = st.events;
@@ -587,7 +623,8 @@
       if (!ms.length) return st;
       var m = (action.month != null && ms.indexOf(+action.month) >= 0) ? +action.month : ms[0];
       S.shakeN[p]++;
-      ev.push({ k: 'shake', p: p, month: m });
+      if (S.shaken && S.shaken[p].indexOf(m) < 0) S.shaken[p].push(m);
+      ev.push({ k: 'shake', p: p, month: m, n: S.shakeN[p] });
       return st;   /* 흔들기는 선언 — 같은 차례에 계속 패를 낸다 */
     }
 
@@ -598,11 +635,24 @@
       S.captured[p].push(bc);
       move(ev, bc, 'cap', p, { bonus: true });
       tag(ev, p, '보너스');
+      /* 보너스패를 내면 상대 피 1장을 뺏어온다(한게임 신맞고) */
+      steal(S, other(p), p, 1, ev, 'bonus', st);
       if (S.deck.length) {
         var nc = S.deck.pop();
         S.hands[p].push(nc); sortHand(S.hands[p]);
         ev.push({ k: 'draw', p: p, card: nc, toHand: true });
         move(ev, nc, 'hand', p, { fromDeck: true, toHand: true });
+        /* 보너스로 받은 패까지 해서 한 달 네 장이 되면 총통/들고치기 선택 */
+        var cm = monthCount(S.hands[p], 4);
+        var heldList = (S.held && S.held[p]) || [];
+        if (cm && heldList.indexOf(cm) < 0) {
+          S.pending = {
+            p: p, kind: 'chongtong', month: cm, source: 'bonus',
+            cards: S.hands[p].filter(function (c) { return c.month === cm; })
+          };
+          st.pending = S.pending;
+          return st;
+        }
       }
       if (!realCount(S, p)) { S.turnNo++; flipPhase(S, p, st, {}); if (!st.pending) finishTurn(S, p, st); }
       return st;   /* 보너스패를 내면 차례가 이어진다 */
@@ -664,6 +714,8 @@
       var card = byId(S.hands[p], action.id);
       if (!card || isBonus(card) || card.kind === 'bomb') return st;
       st.firstTurn = !S.played[p];   /* 이 플레이어의 첫 패 내기 차례인가 */
+      /* 이 패가 내 마지막 손패(폭탄 패 없음)면 뻑·쪽이 성립하지 않는다 */
+      st.lastCard = (realCount(S, p) === 1 && !S.hands[p].some(isBomb));
       S.turnNo++;
       S.played[p] = 1;
       resolveHand(S, p, card, action.pick, st);
@@ -676,7 +728,7 @@
   function resolvePick(S, id) {
     var pend = S.pending;
     var st = { events: [], p: pend ? pend.p : null, auto: null, endTurn: false, pending: null, tookFloor: false, madePeok: false, stoleThisTurn: false, sweptThisTurn: false };
-    if (!pend || pend.kind === 'gukjin') return st;
+    if (!pend || pend.kind !== 'pickFlip') return st;
     S.pending = null;
     var ch = pend.cards[0];
     for (var i = 0; i < pend.cards.length; i++) if (pend.cards[i].id === id) ch = pend.cards[i];
@@ -689,6 +741,28 @@
     move(st.events, ch, 'cap', pend.p);
     finishTurn(S, pend.p, st);
     return withGukjin(S, pend.p, st);   /* 고른 뒤에 국진이 들어왔으면 다시 선택 대기 */
+  }
+
+  /* ---------------- 총통 / 들고치기 ---------------- */
+  /* S.pending(kind:'chongtong')에 답한다 — 'take'면 10점 총통 승리, 'hold'면 계속 진행 */
+  function resolveChongtong(S, mode) {
+    var pend = S.pending;
+    var st = { events: [], p: pend ? pend.p : null, endTurn: true, pending: null, chongtong: null };
+    if (!pend || pend.kind !== 'chongtong') return st;
+    S.pending = null;
+    var p = pend.p;
+    if (mode === 'hold') {
+      if (!S.held) S.held = { me: [], ai: [] };
+      if (S.held[p].indexOf(pend.month) < 0) S.held[p].push(pend.month);
+      st.events.push({ k: 'hold', p: p, month: pend.month, source: pend.source });
+      st.endTurn = false;
+      st.chongtong = { p: p, mode: 'hold', month: pend.month };
+      return st;
+    }
+    S.over = true; S.overReason = 'chongtong'; S.chongtong = p; S.winner = p;
+    S.chongtongType = pend.source === 'bonus' ? 'bonus' : 'hand';
+    st.events.push({ k: 'chongtong', p: p, month: pend.month, source: pend.source });
+    return st;
   }
 
   /* ---------------- 국진(9월 국화 열끗) — 열끗 / 쌍피 선택 ---------------- */
@@ -719,15 +793,6 @@
     c.gukjinAs = before || null;
     return d;
   }
-  /* AI — 지금 scoreDetail 점수가 높은 쪽(동점이면 열끗 유지) */
-  function aiGukjinMode(S, p) {
-    if (!undecidedGukjin(S, p)) return 'yeol';
-    var y = gukjinPreview(S, p, 'yeol');
-    var d = gukjinPreview(S, p, 'double');
-    if (!y || !d) return 'yeol';
-    if (d.total !== y.total) return d.total > y.total ? 'double' : 'yeol';
-    return 'yeol';
-  }
   function resolveGukjin(S, mode) {
     var pend = S.pending;
     var st = { events: [], p: pend ? pend.p : null, auto: null, endTurn: false, pending: null, tookFloor: false, madePeok: false, stoleThisTurn: false, sweptThisTurn: false, gukjin: null };
@@ -753,44 +818,205 @@
     return false;
   }
 
-  /* ---------------- AI ---------------- */
-  function cardWorth(c, cap) {
-    var d1 = scoreDetail(cap.concat([c]));
-    var d0 = scoreDetail(cap);
-    var gain = d1.total - d0.total;
-    var base = c.kind === 'gwang' ? 5 : c.kind === 'yeol' ? 3 : c.kind === 'tti' ? 2.5 : c.kind === 'double' ? 4 : 1;
-    return gain * 12 + base;
+  /* =====================================================================
+     AI — 부정행위 없는 수읽기
+       · 덱 배열(S.deck) 내용은 절대 보지 않는다. 쓰는 것은 '미지 패'의 분포뿐이다:
+         전체 덱 − 내 손패 − 바닥 − 양쪽 먹은 패 − 뻑 더미 − 뒤집혀 공개된 패
+       · 그 분포로 뒤집힐 월의 확률(flipP), 상대가 그 달을 들고 있을 확률(oppHasP)을 계산해
+         뻑 위험 회피 · 따닥 노림 · 쪽 노림 · 고/스톱 기대값에 쓴다
+       · hard(타짜)는 난수를 쓰지 않는다(항상 같은 국면에서 같은 수)
+       · easy < normal < hard 순으로 수읽기 깊이와 고/스톱 판단이 달라진다
+     ===================================================================== */
+  var MONTH_N = (function () { var o = {}; for (var m = 1; m <= 12; m++) o[m] = 4; o[0] = 2; return o; })();
+
+  function baseWorth(c) {
+    if (!c) return 0;
+    return c.kind === 'gwang' ? 5 : c.kind === 'yeol' ? 3 : c.kind === 'tti' ? 2.5
+      : c.kind === 'double' ? 4 : c.kind === 'bomb' ? 3 : 1;
   }
-  function aiBest(cands, S, p) {
+  /* 내가 이 패들을 더 먹었을 때 오르는 점수 */
+  function gainOf(S, p, cards) {
+    var d0 = scoreDetail(S.captured[p]);
+    var d1 = scoreDetail(S.captured[p].concat(cards || []));
+    return d1.total - d0.total;
+  }
+  /* 미지 패 분포 — 덱 내용은 보지 않는다 */
+  function revealInfo(S, p) {
+    var opp = other(p);
+    var rem = {};
+    for (var k in MONTH_N) rem[k] = MONTH_N[k];
+    if (S.bonusOn === false) rem[0] = 0;
+    function mark(list) {
+      (list || []).forEach(function (c) {
+        if (!c || c.kind === 'bomb') return;
+        rem[c.month] = Math.max(0, (rem[c.month] || 0) - 1);
+      });
+    }
+    mark(S.hands[p]); mark(S.floor); mark(S.captured[p]); mark(S.captured[opp]);
+    (S.peoks || []).forEach(function (pk) { mark(pk.cards); });
+    if (S.pending && S.pending.flipCard) mark([S.pending.flipCard]);
+    var unknown = 0, m2;
+    for (m2 in rem) unknown += rem[m2];
+    var bonusLeft = rem[0] || 0;
+    var live = Math.max(1, unknown - bonusLeft);   /* 다음에 뒤집힐 수 있는(보너스가 아닌) 패 수 */
+    var oppHand = realCount(S, opp);
+    return {
+      rem: rem, unknown: unknown, live: live, oppHand: oppHand, deckN: S.deck.length,
+      /* 다음 뒤집기에서 그 달이 나올 확률 */
+      flipP: function (month) { return month ? Math.max(0, rem[month] || 0) / live : 0; },
+      /* 그 달 패를 상대가 손에 들고 있을 확률 — 미지 패에서 상대 손패 장수만큼 뽑았을 때 */
+      oppHasP: function (month) {
+        var kk = Math.max(0, rem[month] || 0), N = unknown, n = oppHand;
+        if (!kk || !n || N <= 0) return 0;
+        n = Math.min(n, N);
+        var none = 1;
+        for (var i = 0; i < n; i++) {
+          var left = N - i;
+          if (left <= 0) { none = 0; break; }
+          none *= Math.max(0, N - kk - i) / left;
+        }
+        return Math.max(0, Math.min(1, 1 - none));
+      }
+    };
+  }
+  function cardWorth(c, cap) {   /* 먹었을 때 점수 증가 + 기본가치 */
+    var d0 = scoreDetail(cap || []);
+    var d1 = scoreDetail((cap || []).concat([c]));
+    return (d1.total - d0.total) * 12 + baseWorth(c);
+  }
+  /* 국진 — 열끗 1장 vs 쌍피(피 2장). 배수(멍따·피박 등)까지 반영한 유효점수로 고른다 */
+  function aiGukjinMode(S, p) {
+    var c = undecidedGukjin(S, p);
+    if (!c) return 'yeol';
+    var before = c.gukjinAs;
+    var eff = function (mode) {
+      c.gukjinAs = mode === 'double' ? 'double' : 'yeol';
+      var e = scoreDetail(S.captured[p]).total * multProduct(S, p);
+      return e;
+    };
+    var y = eff('yeol'), dd = eff('double');
+    c.gukjinAs = before || null;
+    return dd > y ? 'double' : 'yeol';
+  }
+  /* 바닥 두 장 중 하나 고르기 — 두 장을 다 먹는 상황에서 더 남는 쪽을 고른다 */
+  function aiBest(cands, S, p, diff) {
+    if (!cands || !cands.length) return cands && cands[0];
+    diff = diff || S.diff || 'normal';
+    var opp = other(p);
     var best = cands[0], bv = -1e9;
     for (var i = 0; i < cands.length; i++) {
-      var v = cardWorth(cands[i], S.captured[p]);
-      if (v > bv) { bv = v; best = cands[i]; }
+      var c = cands[i];
+      var v = gainOf(S, p, [c]) * 3 + baseWorth(c);
+      /* 남아 바닥에 깔리는 한 장을 상대가 먹을 수 있다 */
+      for (var j = 0; j < cands.length; j++) {
+        if (i === j) continue;
+        v -= (gainOf(S, opp, [cands[j]]) * 1.6 + baseWorth(cands[j]) * 0.25) * 0.5;
+      }
+      if (diff !== 'hard') v += Math.random() * (diff === 'easy' ? 1.6 : 0.7);
+      if (v > bv) { bv = v; best = c; }
     }
     return best;
   }
+  /* 버릴 때 내가 아껴 둘 값어치 — 단·광·고도리·피 완성에 가까운 패 */
+  function aiKeepValue(S, p, c) {
+    var md = scoreDetail(S.captured[p]), v = 0;
+    if (c.kind === 'tti' && c.tti) {
+      var n = md.tti.filter(function (x) { return x.tti === c.tti; }).length;
+      if (n === 2) v += 8; else if (n === 1) v += 2;
+    }
+    if (c.kind === 'gwang' && md.gwang.length === 2) v += 8;
+    if (c.kind === 'yeol' && [2, 4, 8].indexOf(c.month) >= 0) {
+      var h = md.yeol.filter(function (x) { return [2, 4, 8].indexOf(x.month) >= 0; }).length;
+      if (h === 2) v += 7;
+    }
+    if ((c.kind === 'pi' || c.kind === 'double') && md.pi >= 8) v += 4;
+    return v;
+  }
+  /* 한 장을 더 모았을 때의 '앞으로의' 값어치 — 광 3장·단·고도리·피 10장 완성에 다가가는가 */
+  function potValue(S, p, c) {
+    var md = scoreDetail(S.captured[p]);
+    if (c.kind === 'gwang') return md.gwang.length === 2 ? 0.6 : md.gwang.length === 1 ? 1.2 : 0.6;
+    if (c.kind === 'tti') {
+      if (!c.tti) return 0.3;
+      var col = md.tti.filter(function (x) { return x.tti === c.tti; }).length;
+      return col === 2 ? 0.4 : col === 1 ? 1.5 : 0.6;
+    }
+    if (c.kind === 'yeol') {
+      var v = md.yeol.length >= 4 ? 1.7 : 1.0;
+      if ([2, 4, 8].indexOf(c.month) >= 0) {
+        var have = md.yeol.filter(function (x) { return [2, 4, 8].indexOf(x.month) >= 0; }).length;
+        v += have === 2 ? 0.5 : 0.9;
+      }
+      return v;
+    }
+    if (c.kind === 'double') return 1.1;
+    if (c.kind === 'pi') return md.pi >= 8 ? 1.3 : 0.5;
+    return 0;
+  }
+  /* 버릴 때 상대를 얼마나 키우는가 */
+  function aiFeedRisk(S, p, c, info) {
+    var opp = other(p), od = scoreDetail(S.captured[opp]), md = scoreDetail(S.captured[p]);
+    var risk = 0;
+    risk += info.oppHasP(c.month) * (6 + gainOf(S, opp, [c]) * 2.5);
+    if (c.kind === 'tti' && c.tti) {
+      var n = od.tti.filter(function (x) { return x.tti === c.tti; }).length;
+      if (n === 2) risk += 12; else if (n === 1) risk += 3;
+    }
+    if (c.kind === 'gwang') {
+      if (od.gwang.length === 2) risk += 12; else if (od.gwang.length === 1) risk += 3;
+    }
+    if (c.kind === 'yeol' && [2, 4, 8].indexOf(c.month) >= 0) {
+      var have = od.yeol.filter(function (x) { return [2, 4, 8].indexOf(x.month) >= 0; }).length;
+      if (have === 2) risk += 10;
+    }
+    /* 피박 — 상대 피가 8장 이상이면 피를 더 주지 않는다(내가 피로 이기면 상대 7장 이하 조건) */
+    if ((c.kind === 'pi' || c.kind === 'double') && od.pi >= 8 && md.piPts > 0) risk += 5;
+    return risk;
+  }
+  /* 카드 한 장의 값 — 뻑 더미/바닥 3장 > 바닥 2장(따닥) > 바닥 1장 > 버리기 */
+  function aiCardScore(S, p, c, info, diff) {
+    var M = c.month;
+    var ms = S.floor.filter(function (f) { return f.month === M; });
+    var pile = null, i;
+    for (i = 0; i < S.peoks.length; i++) if (S.peoks[i].month === M) pile = S.peoks[i];
+    var pf = info.flipP(M);
+    var oppPiN = piCount(S.captured[other(p)]);
+    var hard = diff === 'hard';
+    var v;
+    if (pile) {
+      /* 뻑 더미 네 번째 — 네 장을 먹고 피 1장(자뻑 2장) */
+      var self = pile.by === p;
+      v = 70 + gainOf(S, p, [c].concat(pile.cards)) * 1.5 + (self ? 3 : 1.5) * (oppPiN > 0 ? 1 : 0.2);
+    } else if (ms.length >= 3) {
+      v = 66 + gainOf(S, p, [c].concat(ms)) * 1.2 + (oppPiN > 0 ? 1.5 : 0.2);
+    } else if (ms.length === 2) {
+      /* 두 장을 먹고, 뒤집은 패까지 그 달이면 따닥(네 장 + 피 1장 + 첫따닥 7점) */
+      var g2 = gainOf(S, p, [c].concat(ms));
+      v = 44 + g2 * 1.6 + (potValue(S, p, c) + potValue(S, p, ms[0]) + potValue(S, p, ms[1])) * 1.2;
+      v += pf * (16 + (S.ttadakDone ? 0 : 12) + (oppPiN > 0 ? 3 : 0));
+    } else if (ms.length === 1) {
+      var g1 = gainOf(S, p, [c, ms[0]]);
+      v = 32 + g1 * 2.2 + (potValue(S, p, c) + potValue(S, p, ms[0])) * 1.4;
+      /* 뻑 위험 — 뒤집은 패가 같은 달이면 세 장이 바닥에 남고 내 두 장을 잃는다 */
+      v -= pf * (34 + g1 * 1.2);
+      if (hard && pf > 0.18) v -= pf * 6;
+    } else {
+      /* 버리기 — 뒤집은 패가 같은 달이면 쪽(두 장 + 피 1장) */
+      v = -6 + pf * (14 + (oppPiN > 0 ? 5 : 0));
+      /* 상대에게 좋은 패를 주지 않는다 + 내가 아끼는 패를 버리지 않는다 */
+      v -= aiFeedRisk(S, p, c, info);
+      v -= aiKeepValue(S, p, c) * 0.8;
+    }
+    return v;
+  }
   function chooseCard(S, p, diff) {
+    diff = diff || S.diff || 'normal';
     var cands = realCards(S.hands[p]).filter(function (c) { return !isBonus(c); });
     if (!cands.length) return null;
+    var info = revealInfo(S, p);
     var scored = cands.map(function (c) {
-      var ms = S.floor.filter(function (f) { return f.month === c.month; });
-      var hasPile = S.peoks.some(function (x) { return x.month === c.month; });
-      var v;
-      if (hasPile) v = 30;
-      else if (ms.length === 3) v = 30;
-      else if (ms.length === 1) v = 13 + cardWorth(ms[0], S.captured[p]) * 0.35;
-      else if (ms.length === 2) v = 11 + Math.max(cardWorth(ms[0], S.captured[p]), cardWorth(ms[1], S.captured[p])) * 0.3;
-      else v = -2 - (c.kind === 'gwang' ? 3 : c.kind === 'yeol' ? 1.5 : c.kind === 'tti' ? 1 : 0.3);
-      if (diff !== 'easy') {
-        var myTti = S.captured[p].filter(function (x) { return x.kind === 'tti'; });
-        if (c.kind === 'tti' && ms.length) {
-          var same = myTti.filter(function (x) { return x.tti === c.tti; }).length;
-          v += same * 1.1;
-        }
-        if (c.kind === 'yeol' && [2, 4, 8].indexOf(c.month) >= 0) v += 1.2;
-        if (c.kind === 'gwang') v += 0.4;
-      }
-      v += Math.random() * 1.1;
+      var v = aiCardScore(S, p, c, info, diff);
+      if (diff !== 'hard') v += Math.random() * (diff === 'easy' ? 2.2 : 1.1);
       return { c: c, v: v };
     });
     scored.sort(function (a, b) { return b.v - a.v; });
@@ -798,35 +1024,149 @@
     if (diff === 'normal' && Math.random() < 0.15) return scored[Math.min(scored.length - 1, Math.floor(Math.random() * 3))].c;
     return scored[0].c;
   }
+  /* 보너스패 — 상대 피가 없으면 아끼고, 뺏을 피가 생기거나 덱이 줄면 쓴다 */
+  function aiUseBonus(S, p, diff) {
+    diff = diff || 'normal';
+    if (diff === 'easy') return true;
+    if (!realCount(S, p)) return true;                      /* 낼 일반 패가 없다 */
+    if (piCount(S.captured[other(p)]) >= 1) return true;    /* 뺏어올 피가 있다 */
+    var deckN = S.deck.length;
+    if (deckN <= (diff === 'hard' ? 10 : 8)) return true;   /* 덱이 얼마 남지 않았다 */
+    var d = scoreDetail(S.captured[p]);
+    if (d.total >= 7) return true;                          /* 승부처 — 피 2장을 확보한다 */
+    return false;                                            /* 상대 피가 생길 때까지 아낀다 */
+  }
+  function aiShakeMonth(S, p, months, diff) {
+    if (!months || !months.length) return 0;
+    diff = diff || 'normal';
+    if (diff === 'easy') return Math.random() < 0.12 ? months[0] : 0;
+    if (diff === 'normal' && Math.random() > 0.5) return 0;
+    var best = 0, bv = -1;
+    months.forEach(function (m) {
+      var cs = S.hands[p].filter(function (c) { return c.month === m; });
+      var v = 0;
+      cs.forEach(function (c) { v += baseWorth(c); });
+      if (cs.some(function (c) { return c.kind === 'gwang'; })) v += 2;
+      if ([2, 4, 8].indexOf(m) >= 0 && cs.some(function (c) { return c.kind === 'yeol'; })) v += 1.5;
+      if (v > bv) { bv = v; best = m; }
+    });
+    return best;
+  }
+  function aiPickBomb(S, p, opts) {
+    var best = opts[0], bv = -1e9;
+    opts.forEach(function (b) {
+      var cs = S.hands[p].filter(function (c) { return c.month === b.month; }).slice(0, b.take)
+        .concat(S.floor.filter(function (c) { return c.month === b.month; }).slice(0, b.type === 'bomb' ? 1 : 2));
+      var v = (b.type === 'bomb' ? 3 : 0) + gainOf(S, p, cs) * 1.5 + baseWorth(cs[0]) * 0.2;
+      if (v > bv) { bv = v; best = b; }
+    });
+    return best;
+  }
+  /* 폭탄·수류탄 — 상대 피가 0장이면 아끼고, 덱이 줄거나 점수·배수 이득이 크면 쓴다 */
+  function aiUseBomb(S, p, diff) {
+    diff = diff || 'normal';
+    if (diff === 'easy') return Math.random() < 0.55;
+    var oppPiN = piCount(S.captured[other(p)]);
+    if (oppPiN >= 1) return true;                                /* 피를 뺏어온다 */
+    var deckN = S.deck.length;
+    if (deckN <= (diff === 'hard' ? 10 : 8)) return true;        /* 덱 소진 전 소모 */
+    var d = scoreDetail(S.captured[p]);
+    if (d.total * multProduct(S, p) >= 7) return true;            /* 점수 승부처 */
+    var bo = bombChoices(S, p);
+    for (var i = 0; i < bo.length; i++) {
+      var b = bo[i];
+      var cs = S.hands[p].filter(function (c) { return c.month === b.month; }).slice(0, b.take)
+        .concat(S.floor.filter(function (c) { return c.month === b.month; }).slice(0, b.type === 'bomb' ? 1 : 2));
+      var nd = scoreDetail(S.captured[p].concat(cs));
+      if (nd.total - d.total >= 3 || nd.total >= 7) return true;
+    }
+    return false;
+  }
   function aiAction(S, p, diff) {
+    diff = diff || S.diff || 'normal';
     var a = legalActions(S, p);
     if (!a) return null;
     if (a.flipOnly) return { type: 'flip', id: a.bombIds[0] };
     if (a.pass) return { type: 'pass' };
-    if (a.bonus.length) return { type: 'bonus', id: a.bonus[0] };
-    if (a.shake.length && Math.random() < (diff === 'easy' ? 0.12 : 0.4)) return { type: 'shake', month: a.shake[0] };
-    if (a.bomb.length && Math.random() < (diff === 'easy' ? 0.55 : 0.92)) return { type: 'bomb', month: a.bomb[0].month };
-    var pick = chooseCard(S, p, diff || 'normal');
+    /* 보너스패 */
+    if (a.bonus.length && (!a.cards.length || aiUseBonus(S, p, diff))) return { type: 'bonus', id: a.bonus[0] };
+    /* 흔들기 — 같은 달 3장을 공개하고 ×2(여러 번 가능) */
+    if (a.shake.length) {
+      var sm = aiShakeMonth(S, p, a.shake, diff);
+      if (sm) return { type: 'shake', month: sm };
+    }
+    /* 폭탄 · 수류탄 */
+    if (a.bomb.length && aiUseBomb(S, p, diff)) {
+      return { type: 'bomb', month: aiPickBomb(S, p, a.bomb).month };
+    }
+    var pick = chooseCard(S, p, diff);
     if (!pick) return { type: 'pass' };
     var act = { type: 'card', id: pick.id };
     var ms = S.floor.filter(function (c) { return c.month === pick.month; });
-    if (ms.length === 2) act.pick = aiBest(ms, S, p).id;
+    if (ms.length === 2) act.pick = aiBest(ms, S, p, diff).id;
     return act;
   }
-  function aiGoStop(S, p) {
+  /* 고 / 스톱 — 유효점수(점수 × 배수), 남은 턴, 상대 유효점수, 독박 위험을 함께 본다 */
+  function aiGoStop(S, p, diff) {
+    diff = diff || S.diff || 'normal';
     var d = scoreDetail(S.captured[p]);
-    var goN = S.go[p];
-    if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';
-    if (!realCount(S, p)) return 'stop';
-    var hard = S.diff === 'hard';
-    var cap = hard ? 13 : S.diff === 'easy' ? 8 : 10;
-    if (d.total >= cap) return 'stop';
-    if (d.total <= 7) return 'go';
-    var pr = hard ? 0.75 : S.diff === 'easy' ? 0.35 : 0.55;
-    return Math.random() < pr ? 'go' : 'stop';
+    var od = scoreDetail(S.captured[other(p)]);
+    var goN = S.go[p] || 0;
+    var myMult = multProduct(S, p);
+    var eff = d.total * myMult;
+    var oppEff = od.total * multProduct(S, other(p));
+    var deckN = S.deck.length;
+    var handN = realCount(S, p);
+    var hasBomb = S.hands[p].some(isBomb);
+    if (!handN && !(hasBomb && deckN > 0)) return 'stop';          /* 낼 패가 없다 */
+    if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';        /* 고도 스톱도 못 하는 상태 */
+    var turns = Math.min(handN + (hasBomb ? 1 : 0), Math.ceil(deckN / 2));
+    if (diff === 'easy') {
+      /* 깜찍 — 점수가 꽤 커질 때까지 고를 부르는 셈 없는 승부 */
+      if (d.total >= 13 || deckN <= 2) return 'stop';
+      return Math.random() < 0.9 ? 'go' : 'stop';
+    }
+    if (diff === 'normal') {
+      /* 보통 — 12점까지 밀어붙이는 적당한 욕심, 단 판이 바닥나면 끊는다 */
+      if (d.total >= 12 || deckN <= 2) return 'stop';
+      return Math.random() < 0.75 ? 'go' : 'stop';
+    }
+    /* hard(타짜) */
+    var stopPts = settle(S, p, 'stop', { nagariMult: 1 }).pts;
+    var need = Math.max(0, 7 - od.total);            /* 상대가 스톱하려면 필요한 점수 */
+    if (need <= 0 && eff >= 7) return 'stop';        /* 상대가 이미 끊을 수 있는 점수 */
+    if (turns <= 0 || deckN <= 3) return 'stop';     /* 패가 거의 없다 — 나가리 위험 */
+    if (stopPts >= 16) return 'stop';                /* 한 판을 통째로 챙길 만큼 커졌다 */
+    if (goN >= 3) return 'stop';                     /* 3고 이상은 더 가지 않는다 */
+    /* 상대가 다음 차례에 7점을 넘겨 스톱할 확률 — 그때 잃는 금액까지 감안한 기대값 */
+    var pOpp = need <= 2 ? 0.28 : need <= 4 ? 0.1 : 0.04;
+    var lossPts = od.total * multProduct(S, other(p)) * (goN > 0 ? 2 : 1);   /* 고한 채 지면 독박 ×2 */
+    var growth = 0.7 * Math.min(turns, 3);
+    var nextMult = goN >= 2 ? Math.pow(2, goN + 1 - 2) : 1;
+    var nextAdd = goN === 0 ? 1 : goN === 1 ? 2 : goN + 1;
+    var futPts = ((d.total + growth + nextAdd) * nextMult) * myMult;
+    var evGo = (1 - pOpp) * futPts - pOpp * lossPts;
+    if (evGo > stopPts * 1.05) return 'go';
+    return 'stop';
+  }
+  /* 총통과 들고치기 중 고르기 */
+  function aiChongtong(S, p, diff) {
+    diff = diff || S.diff || 'normal';
+    if (diff === 'easy') return 'take';
+    var myD = scoreDetail(S.captured[p]);
+    var od = scoreDetail(S.captured[other(p)]);
+    var eff = myD.total * multProduct(S, p);
+    if (!S.deck.length) return 'take';
+    if (diff === 'hard') {
+      if (od.total >= 7) return 'take';
+      if (eff >= 12 && S.deck.length >= 8) return 'hold';   /* 크게 앞서면 4장 흔들기로 더 벌어본다 */
+      return 'take';
+    }
+    return Math.random() < 0.4 ? 'hold' : 'take';
   }
 
   /* ---------------- 정산 ---------------- */
+  var chongtongPts = 10;
   function settle(S, winner, reason, opt) {
     opt = opt || {};
     var loser = other(winner);
@@ -852,16 +1192,16 @@
       };
     }
 
-    /* 총통 — 손패·바닥 모두 10점 고정 */
+    /* 총통 — 시작 손패·보너스 드로우·바닥 모두 10점 고정 */
     if (reason === 'chongtong') {
       return {
         winner: winner, loser: loser, reason: reason, wd: wd, ld: ld,
-        base: 10, goN: 0, goAdd: 0, goMult: 1, goLabel: '없음',
-        afterGo: 10, mults: [], mult: 1, nagariMult: 1,
+        base: chongtongPts, goN: 0, goAdd: 0, goMult: 1, goLabel: '없음',
+        afterGo: chongtongPts, mults: [], mult: 1, nagariMult: 1,
         bonus: { me: S.bonusPts.me, ai: S.bonusPts.ai },
         chongtongType: S.chongtongType || 'hand',
         bonusNet: (S.peokPts ? (S.peokPts.me - S.peokPts.ai) : 0) + ttadakNet,
-        pts: 10, playerWon: winner === 'me'
+        pts: chongtongPts, playerWon: winner === 'me'
       };
     }
 
@@ -877,7 +1217,8 @@
     if (S.shakeN[winner] > 0) mults.push(['흔들기' + (S.shakeN[winner] > 1 ? '×' + S.shakeN[winner] : ''), Math.pow(2, S.shakeN[winner])]);
     if (S.bombN[winner] > 0) mults.push(['폭탄' + (S.bombN[winner] > 1 ? '×' + S.bombN[winner] : ''), Math.pow(2, S.bombN[winner])]);
     if (wd.gwangPts > 0 && ld.gwang.length === 0) mults.push(['광박', 2]);
-    if (wd.piPts > 0 && ld.pi >= 1 && ld.pi <= 7) mults.push(['피박', 2]);
+    /* 피박 — 상대 피 7장 이하(0장 포함) */
+    if (wd.piPts > 0 && ld.pi <= 7) mults.push(['피박', 2]);
     /* 독박 — 고를 부른 쪽이 상대의 스톱으로 질 때 혼자 2배를 문다 */
     if (reason === 'stop' && S.go[loser] > 0) mults.push(['독박', 2]);
     var mult = 1;
@@ -911,25 +1252,37 @@
   }
   function selfPlay(opt) {
     opt = opt || {};
+    var diffOf = function (pp) {
+      if (opt.diff && typeof opt.diff === 'object') return opt.diff[pp] || 'normal';
+      return opt.diff || 'normal';
+    };
     var S = createGame({ bonus: opt.bonus, rng: opt.rng, first: opt.first });
-    S.diff = opt.diff || 'normal';
+    S.diff = typeof opt.diff === 'object' ? (opt.diff.ai || 'normal') : (opt.diff || 'normal');
     var steps = 0, guard = 0;
     if (opt.onStep) opt.onStep(S, 'create');
     while (!S.over && guard++ < 1400) {
       var p = S.turn;
       if (S.pending) {
+        if (S.pending.kind === 'chongtong') {
+          var pc = S.pending.p;
+          var stc = resolveChongtong(S, aiChongtong(S, pc, diffOf(pc)));
+          if (opt.onStep) opt.onStep(S, 'chongtong', pc, stc);
+          if (S.over) break;
+          if (stc.endTurn) { doGoStop(S, pc, diffOf(pc)); if (!S.over) S.turn = other(pc); }
+          continue;
+        }
         if (S.pending.kind === 'gukjin') {
           var pg = S.pending.p;
           var stg0 = resolveGukjin(S, aiGukjinMode(S, pg));
           if (opt.onStep) opt.onStep(S, 'gukjin', pg, stg0);
           if (S.over) break;
-          doGoStop(S, pg); if (!S.over) S.turn = other(pg);
+          doGoStop(S, pg, diffOf(pg)); if (!S.over) S.turn = other(pg);
           continue;
         }
-        var stp = resolvePick(S, aiBest(S.pending.cards, S, p).id);
+        var stp = resolvePick(S, aiBest(S.pending.cards, S, p, diffOf(p)).id);
         if (opt.onStep) opt.onStep(S, 'pick', p, stp);
         if (stp && stp.pending) continue;   /* 이어서 국진 선택 대기 → 위에서 처리 */
-        if (stp && stp.endTurn) { doGoStop(S, p); if (!S.over) S.turn = other(p); }
+        if (stp && stp.endTurn) { doGoStop(S, p, diffOf(p)); if (!S.over) S.turn = other(p); }
         continue;
       }
       var hasBomb = S.hands[p].some(isBomb);
@@ -938,36 +1291,43 @@
         S.turn = other(p);
         continue;
       }
-      var act = aiAction(S, p, opt.diff || 'normal');
+      var act = aiAction(S, p, diffOf(p));
       if (!act) { S.over = true; S.overReason = 'stuck'; break; }
-      var st = play(S, p, act, { autoPick: function (cands, label, stt, pp) { return aiBest(cands, S, pp); } });
+      var st = play(S, p, act, { autoPick: function (cands, label, stt, pp) { return aiBest(cands, S, pp, diffOf(pp)); } });
       steps++;
       if (opt.onStep) opt.onStep(S, 'play:' + act.type, p, st);
       if (st.pending) {
+        if (st.pending.kind === 'chongtong') {
+          var stc2 = resolveChongtong(S, aiChongtong(S, p, diffOf(p)));
+          if (opt.onStep) opt.onStep(S, 'chongtong', p, stc2);
+          if (S.over) break;
+          if (stc2.endTurn) { doGoStop(S, p, diffOf(p)); if (!S.over) S.turn = other(p); }
+          continue;
+        }
         if (st.pending.kind === 'gukjin') {
           var stg = resolveGukjin(S, aiGukjinMode(S, p));
           if (opt.onStep) opt.onStep(S, 'gukjin', p, stg);
           if (S.over) break;
-          doGoStop(S, p);
+          doGoStop(S, p, diffOf(p));
           if (!S.over) S.turn = other(p);
           continue;
         }
-        var st2 = resolvePick(S, aiBest(st.pending.cards, S, p).id);
+        var st2 = resolvePick(S, aiBest(st.pending.cards, S, p, diffOf(p)).id);
         if (opt.onStep) opt.onStep(S, 'pick', p, st2);
         if (S.over) break;
         if (st2.pending) continue;   /* 이어서 국진 선택 대기 → 위에서 처리 */
-        if (st2.endTurn) { doGoStop(S, p); if (!S.over) S.turn = other(p); }
+        if (st2.endTurn) { doGoStop(S, p, diffOf(p)); if (!S.over) S.turn = other(p); }
         continue;
       }
       if (st.endTurn) {
-        doGoStop(S, p);
+        doGoStop(S, p, diffOf(p));
         if (!S.over) S.turn = other(p);
       }
     }
     if (!S.over) { S.over = true; S.overReason = 'guard'; }
     return { S: S, steps: steps };
   }
-  function doGoStop(S, p) {
+  function doGoStop(S, p, diff) {
     var d = scoreDetail(S.captured[p]);
     if (d.total < 7) return;
     /* 고를 부른 뒤 점수가 오르지 않았으면 고도 스톱도 하지 못하고 상대 턴으로 넘어간다 */
@@ -975,7 +1335,7 @@
       S.goBlocked = { p: p, score: d.total, lastGo: S.scoreAtGo[p], turnNo: S.turnNo };
       return;
     }
-    var c = aiGoStop(S, p);
+    var c = aiGoStop(S, p, diff);
     if (c === 'go') { S.go[p]++; S.scoreAtGo[p] = d.total; }
     else { S.over = true; S.overReason = 'stop'; S.winner = p; S.result = settle(S, p, 'stop'); }
   }
@@ -983,11 +1343,12 @@
   root.MATGO = {
     MONTH_NAMES: MONTH_NAMES, KIND_NAMES: KIND_NAMES, DAN_NAMES: DAN_NAMES,
     PAK: PAK, buildDeck: buildDeck, shuffle: shuffle,
-    scoreDetail: scoreDetail, piCount: piCount, multListOf: multListOf, cardName: cardName,
+    scoreDetail: scoreDetail, piCount: piCount, multListOf: multListOf, multProduct: multProduct, cardName: cardName,
     createGame: createGame, legalActions: legalActions, play: play, resolvePick: resolvePick,
     checkEnd: checkEnd, settle: settle, sortHand: sortHand,
     bombChoices: bombChoices, bombMonths: bombMonths, realCount: realCount, realCards: realCards, isBomb: isBomb,
-    aiAction: aiAction, aiGoStop: aiGoStop, aiBest: aiBest,
+    aiAction: aiAction, aiGoStop: aiGoStop, aiBest: aiBest, aiChongtong: aiChongtong, resolveChongtong: resolveChongtong,
+    revealInfo: revealInfo, chooseCard: chooseCard, gainOf: gainOf,
     resolveGukjin: resolveGukjin, aiGukjinMode: aiGukjinMode, gukjinPreview: gukjinPreview, undecidedGukjin: undecidedGukjin,
     isBonus: isBonus, isDoublePi: isDoublePi, GUKJIN_ID: GUKJIN_ID,
     totalCards: totalCards, allCards: allCards, selfPlay: selfPlay

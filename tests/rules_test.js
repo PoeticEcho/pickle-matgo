@@ -176,7 +176,7 @@ function noPeokTurn(S) {
     ok('바닥 총통: 카드 총수 보존(50)', MATGO.totalCards(S) === 50, MATGO.totalCards(S));
   }
 
-  /* 손패 총통은 그대로 */
+  /* 양쪽 손패 총통 — 선택 없이 선 승리(10점) */
   let handChong = null;
   let s3 = 4242;
   const rng3 = () => { s3 = (s3 * 1664525 + 1013904223) >>> 0; return s3 / 4294967296; };
@@ -184,14 +184,273 @@ function noPeokTurn(S) {
     const S = MATGO.createGame({ rng: rng3, first: 'me' });
     if (S.over && S.overReason === 'chongtong' && S.chongtongType === 'hand') handChong = S;
   }
-  ok('손패 총통 픽스처 발견', !!handChong);
+  ok('양쪽 손패 총통 픽스처 발견', !!handChong);
   if (handChong) {
     const r = MATGO.settle(handChong, handChong.chongtong, 'chongtong');
-    ok('손패 총통: 10점 고정', r.pts === 10 && r.chongtongType === 'hand', r.pts + '/' + r.chongtongType);
+    ok('양쪽 손패 총통: 10점 고정 · 선택 없음', r.pts === 10 && r.chongtongType === 'hand' && !handChong.pending,
+      r.pts + '/' + r.chongtongType);
   }
 })();
 
-/* ---------- ④ 새 규칙이 일반 대국을 깨지 않는지: 무작위 2000국 ---------- */
+/* ---------- ④ 피박 0장 포함 (한게임 신맞고) ---------- */
+(function () {
+  const S = fresh();
+  /* 내가 피 10장(피 1점), 상대 피 0장 → 피박 ×2 */
+  MATGO.allCards(S).filter(c => c.kind === 'pi').slice(0, 10).forEach(c => giveTo(S, c.id, S.captured.me));
+  const d = MATGO.scoreDetail(S.captured.me);
+  const r = MATGO.settle(S, 'me', 'stop');
+  ok('피박: 피 10장이면 피 점수 확보', d.piPts >= 1, d.pi + '장 ' + d.piPts + '점');
+  ok('피박: 상대 피 0장도 피박 ×2', MATGO.scoreDetail(S.captured.ai).pi === 0 && r.mults.some(x => x[0] === '피박' && x[1] === 2),
+    JSON.stringify(r.mults));
+  ok('피박: 미리보기(multListOf)에도 0장 피박', MATGO.multListOf(S, 'me').some(x => x[0] === '피박'), JSON.stringify(MATGO.multListOf(S, 'me')));
+  /* 상대 피 8장이면 피박 아님 */
+  const S2 = fresh();
+  const allPi = MATGO.allCards(S2).filter(c => c.kind === 'pi');
+  allPi.slice(0, 10).forEach(c => giveTo(S2, c.id, S2.captured.me));
+  allPi.slice(10, 18).forEach(c => giveTo(S2, c.id, S2.captured.ai));
+  const r2 = MATGO.settle(S2, 'me', 'stop');
+  ok('피박: 상대 피 8장이면 피박 없음', MATGO.scoreDetail(S2.captured.ai).pi === 8 && !r2.mults.some(x => x[0] === '피박'),
+    MATGO.scoreDetail(S2.captured.ai).pi + '장 ' + JSON.stringify(r2.mults));
+})();
+
+/* ---------- ⑤ 마지막 손패의 뻑·쪽 예외 ---------- */
+/* 구역 어디서든 카드를 하나 꺼낸다(총수는 그대로) */
+function pull(S, id) {
+  const zones = [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(p => p.cards));
+  for (const z of zones) { const i = z.findIndex(c => c.id === id); if (i >= 0) return z.splice(i, 1)[0]; }
+  return null;
+}
+function giveTo(S, id, zone) { const c = pull(S, id); if (c) zone.push(c); return c; }
+function anyBonus(S) { return MATGO.allCards(S).find(MATGO.isBonus); }
+/* 손패를 한 장만 남긴다(나머지는 덱으로) */
+function onlyCard(S, p, keepId) {
+  S.hands[p].slice().forEach(c => { if (c.id !== keepId) { S.hands[p].splice(S.hands[p].indexOf(c), 1); S.deck.push(c); } });
+}
+(function () {
+  /* (a) 마지막 패 + 바닥 1장 + 뒤집은 패 같은 달 → 뻑이 아니라 두 장 먹기 */
+  const S = fresh();
+  const M = 5;
+  const c = ofMonth(S, M);
+  c.forEach(x => { if (S.hands.me.includes(x) || S.floor.includes(x)) moveTo(S, x, S.deck); });
+  moveTo(S, c[0], S.hands.me);
+  moveTo(S, c[1], S.floor);
+  onlyCard(S, 'me', c[0].id);
+  otherMonthNot(S, M);
+  deckTop(S, c[2]);
+  S.turn = 'me'; S.turnNo = 5; S.played.me = 1;
+  const st = MATGO.play(S, 'me', { type: 'card', id: c[0].id }, { autoPick: (x) => MATGO.aiBest(x, S, 'me') });
+  ok('마지막 패 뻑 예외: 뻑 더미를 만들지 않는다', S.peoks.length === 0, S.peoks.length);
+  ok('마지막 패 뻑 예외: 낸 패와 바닥 패를 그대로 먹는다',
+    S.captured.me.some(x => x.id === c[0].id) && S.captured.me.some(x => x.id === c[1].id), S.captured.me.length);
+  ok('마지막 패 뻑 예외: 뒤집은 패는 바닥에 깔린다', S.floor.some(x => x.id === c[2].id) || S.captured.me.some(x => x.id === c[2].id),
+    'floor=' + S.floor.length + ' cap=' + S.captured.me.length);
+  ok('마지막 패 뻑 예외: 뻑 보너스 없음', S.bonusPts.me === 0, S.bonusPts.me);
+  ok('마지막 패 뻑 예외: 카드 총수 보존(50)', MATGO.totalCards(S) === 50, MATGO.totalCards(S));
+
+  /* (b) 마지막 패 + 바닥 짝 없음 + 뒤집은 패 같은 달 → 쪽이지만 피는 안 뺏는다 */
+  const S2 = fresh();
+  const M2 = 3;
+  const d = ofMonth(S2, M2);
+  d.forEach(x => { if (S2.hands.me.includes(x) || S2.floor.includes(x)) moveTo(S2, x, S2.deck); });
+  moveTo(S2, d[0], S2.hands.me);
+  onlyCard(S2, 'me', d[0].id);
+  /* 상대 피를 2장 쥐여 준다 */
+  const oppPis = MATGO.allCards(S2).filter(x => x.kind === 'pi').slice(0, 2);
+  oppPis.forEach(x => { if (!S2.deck.includes(x)) return; moveTo(S2, x, S2.captured.ai); });
+  const piBefore = MATGO.piCount(S2.captured.ai);
+  otherMonthNot(S2, M2);
+  deckTop(S2, d[1]);
+  S2.turn = 'me'; S2.turnNo = 7; S2.played.me = 1;
+  const st2 = MATGO.play(S2, 'me', { type: 'card', id: d[0].id }, { autoPick: (x) => MATGO.aiBest(x, S2, 'me') });
+  ok('마지막 패 쪽 예외: 두 장은 먹는다',
+    S2.captured.me.some(x => x.id === d[0].id) && S2.captured.me.some(x => x.id === d[1].id), S2.captured.me.length);
+  ok('마지막 패 쪽 예외: 상대 피를 뺏지 않는다', MATGO.piCount(S2.captured.ai) === piBefore,
+    piBefore + '→' + MATGO.piCount(S2.captured.ai));
+  ok('마지막 패 쪽 예외: 피 뺏기 이벤트 없음', !st2.events.some(e => e.k === 'steal' && e.tag === 'jok'),
+    JSON.stringify(st2.events.filter(e => e.k === 'steal')));
+
+  /* (c) 마지막이 아니면 그대로 뻑·쪽이 성립한다 */
+  const S3 = fresh();
+  const M3 = 8;
+  const e = ofMonth(S3, M3);
+  e.forEach(x => { if (S3.hands.me.includes(x) || S3.floor.includes(x)) moveTo(S3, x, S3.deck); });
+  moveTo(S3, e[0], S3.hands.me);
+  moveTo(S3, e[1], S3.floor);
+  otherMonthNot(S3, M3);
+  deckTop(S3, e[2]);
+  S3.turn = 'me'; S3.turnNo = 3; S3.played.me = 1;
+  MATGO.play(S3, 'me', { type: 'card', id: e[0].id }, { autoPick: (x) => MATGO.aiBest(x, S3, 'me') });
+  ok('마지막이 아니면 뻑 그대로', S3.peoks.some(p => p.month === M3), S3.peoks.length);
+})();
+
+/* ---------- ⑥ 흔들기 — 아무 차례나, 여러 번 ---------- */
+(function () {
+  const S = fresh();
+  /* 1월 3장 + 6월 3장을 손에 쥐여 준다 */
+  const m1 = ofMonth(S, 1);
+  const m6 = ofMonth(S, 6);
+  m1.concat(m6).forEach(x => { if (S.hands.me.includes(x) || S.floor.includes(x)) moveTo(S, x, S.deck); });
+  m1.forEach(x => moveTo(S, x, S.hands.me));
+  m6.forEach(x => moveTo(S, x, S.hands.me));
+  /* 바닥에서 1·6월을 치운다(폭탄·흔들기 조건) */
+  S.floor.slice().forEach(x => { if (x.month === 1 || x.month === 6) { S.floor.splice(S.floor.indexOf(x), 1); S.deck.push(x); } });
+  MATGO.sortHand(S.hands.me);
+  S.turn = 'me'; S.played.me = 1;   /* 이미 패를 낸 뒤(첫 차례 아님)에도 가능 */
+  let a = MATGO.legalActions(S, 'me');
+  ok('흔들기: 첫 차례가 아니어도 후보가 있다', a.shake.length >= 2, JSON.stringify(a.shake));
+  MATGO.play(S, 'me', { type: 'shake', month: 1 }, {});
+  ok('흔들기 1회: shakeN 1 · ×2', S.shakeN.me === 1 && MATGO.multListOf(S, 'me').some(x => x[0].indexOf('흔들기') === 0 && x[1] === 2),
+    JSON.stringify(MATGO.multListOf(S, 'me')));
+  a = MATGO.legalActions(S, 'me');
+  ok('흔들기: 같은 달은 다시 못 흔든다', a.shake.indexOf(1) < 0 && a.shake.indexOf(6) >= 0, JSON.stringify(a.shake));
+  S.turn = 'me';
+  MATGO.play(S, 'me', { type: 'shake', month: 6 }, {});
+  ok('흔들기 2회: shakeN 2 · ×4', S.shakeN.me === 2 && MATGO.multListOf(S, 'me').some(x => x[1] === 4),
+    JSON.stringify(MATGO.multListOf(S, 'me')));
+  ok('흔들기 2회: 카드 총수 보존(50)', MATGO.totalCards(S) === 50, MATGO.totalCards(S));
+  /* 세 번째 흔들기는 없음(더 이상 3장 같은 달이 없음) */
+  ok('흔들기: 남은 달이 없으면 후보 없음', MATGO.legalActions(S, 'me').shake.length === 0,
+    JSON.stringify(MATGO.legalActions(S, 'me').shake));
+})();
+
+/* ---------- ⑦ 보너스패 — 상대 피 1장 뺏기, 보너스 뒤 뻑 ---------- */
+(function () {
+  const S = fresh();
+  /* 상대 피 3장 */
+  const pis = MATGO.allCards(S).filter(x => x.kind === 'pi').slice(0, 3);
+  pis.forEach(x => giveTo(S, x.id, S.captured.ai));
+  const piBefore = MATGO.piCount(S.captured.ai);
+  const bonus = giveTo(S, anyBonus(S).id, S.hands.me);
+  S.turn = 'me';
+  const st = MATGO.play(S, 'me', { type: 'bonus', id: bonus.id }, {});
+  ok('보너스: 상대 피 1장을 뺏는다', MATGO.piCount(S.captured.ai) === piBefore - 1,
+    piBefore + '→' + MATGO.piCount(S.captured.ai));
+  ok('보너스: 피 뺏기 이벤트(tag bonus)', st.events.some(e => e.k === 'steal' && e.tag === 'bonus'),
+    JSON.stringify(st.events.filter(e => e.k === 'steal')));
+  ok('보너스: 내 피가 늘어난다(보너스 쌍피 2장 + 뺏은 1장)', MATGO.piCount(S.captured.me) >= 3, MATGO.piCount(S.captured.me));
+  ok('보너스: 카드 총수 보존(50)', MATGO.totalCards(S) === 50, MATGO.totalCards(S));
+  /* 상대 피가 없으면 뺏을 것도 없다 */
+  const S2 = fresh();
+  const b2 = giveTo(S2, anyBonus(S2).id, S2.hands.me);
+  MATGO.allCards(S2).forEach(x => { if (x.kind === 'pi' || x.kind === 'double') { const z = [S2.deck, S2.floor, S2.hands.me, S2.hands.ai].find(z => z.includes(x)); if (z !== S2.hands.me) moveTo(S2, x, S2.hands.me); } });
+  S2.turn = 'me';
+  const st2 = MATGO.play(S2, 'me', { type: 'bonus', id: b2.id }, {});
+  ok('보너스: 상대 피 0장이면 뺏기 없음', !st2.events.some(e => e.k === 'steal' && e.tag === 'bonus'),
+    JSON.stringify(st2.events.filter(e => e.k === 'steal')));
+})();
+(function () {
+  /* 뒤집다 보너스가 나온 직후 같은 달로 뻑 → 보너스패도 뻑 더미에 쌓인다 */
+  const S = fresh();
+  const M = 10;
+  const c = ofMonth(S, M);
+  c.forEach(x => { if (S.hands.me.includes(x) || S.floor.includes(x)) moveTo(S, x, S.deck); });
+  moveTo(S, c[0], S.hands.me);
+  moveTo(S, c[1], S.floor);
+  const bonus = pull(S, anyBonus(S).id);
+  if (!bonus) throw new Error('보너스패 없음');
+  pull(S, c[2].id);
+  /* 덱 맨 위 순서: [.. c[2] (뻑), bonus] — pop 순서로 bonus가 먼저 나온다 */
+  S.deck.push(c[2]);
+  S.deck.push(bonus);
+  S.turn = 'me'; S.turnNo = 5; S.played.me = 1;
+  const st = MATGO.play(S, 'me', { type: 'card', id: c[0].id }, { autoPick: (x) => MATGO.aiBest(x, S, 'me') });
+  const pile = S.peoks.find(p => p.month === M);
+  ok('보너스 뒤 뻑: 뻑 더미가 만들어졌다', !!pile && pile.cards.length === 4, pile ? pile.cards.length : 0);
+  ok('보너스 뒤 뻑: 보너스패가 뻑 더미로', !!pile && pile.cards.some(x => x.id === bonus.id),
+    pile ? pile.cards.map(x => x.id).join(',') : '');
+  ok('보너스 뒤 뻑: 내 먹은 패에 보너스패가 남지 않는다', !S.captured.me.some(x => x.id === bonus.id),
+    S.captured.me.map(x => x.id).join(','));
+  ok('보너스 뒤 뻑: 카드 총수 보존(50)', MATGO.totalCards(S) === 50, MATGO.totalCards(S));
+})();
+
+/* ---------- ⑧ 총통 — 선택(총통/들고치기)과 보너스 드로우 총통 ---------- */
+(function () {
+  /* 시작 손패 총통은 바로 끝나지 않고 선택을 기다린다 */
+  let found = null, sd = 5150;
+  const rng5 = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  for (let i = 0; i < 8000 && !found; i++) {
+    const S = MATGO.createGame({ rng: rng5, first: 'me' });
+    if (S.pending && S.pending.kind === 'chongtong') found = S;
+  }
+  ok('시작 손패 총통 픽스처 발견', !!found);
+  if (found) {
+    const S = found;
+    ok('시작 손패 총통: 즉시 끝나지 않고 선택 대기', !S.over && S.pending.kind === 'chongtong', S.pending.kind);
+    ok('시작 손패 총통: 법칙상 아무 수도 둘 수 없다', MATGO.legalActions(S, S.pending.p) === null);
+    const p = S.pending.p;
+    const st = MATGO.resolveChongtong(S, 'take');
+    ok('총통 선택: 10점 즉시 승리', S.over && S.overReason === 'chongtong' && S.chongtong === p, S.overReason + '/' + S.chongtong);
+    ok('총통 선택: 종류 hand', S.chongtongType === 'hand', S.chongtongType);
+    const r = MATGO.settle(S, p, 'chongtong');
+    ok('총통 선택: 10점 고정', r.pts === 10 && r.mult === 1, r.pts + '/' + r.mult);
+    ok('총통 선택: 이벤트 기록', st.events.some(e => e.k === 'chongtong'), JSON.stringify(st.events));
+  }
+  /* 들고치기 — 계속 진행 */
+  let held = null; sd = 9999;
+  const rng6 = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  for (let i = 0; i < 8000 && !held; i++) {
+    const S = MATGO.createGame({ rng: rng6, first: 'me' });
+    if (S.pending && S.pending.kind === 'chongtong') held = S;
+  }
+  if (held) {
+    const S = held, p = S.pending.p, m = S.pending.month;
+    const st = MATGO.resolveChongtong(S, 'hold');
+    ok('들고치기: 판이 끝나지 않는다', !S.over && !S.pending, S.overReason);
+    ok('들고치기: 같은 달은 다시 묻지 않는다', S.held[p].indexOf(m) >= 0, JSON.stringify(S.held[p]));
+    ok('들고치기: 이벤트 기록', st.events.some(e => e.k === 'hold'), JSON.stringify(st.events));
+    ok('들고치기: 네 장을 손에 그대로 쥐고 계속', S.hands[p].filter(c => c.month === m).length === 4,
+      S.hands[p].filter(c => c.month === m).length);
+    ok('들고치기: 카드 총수 보존(50)', MATGO.totalCards(S) === 50, MATGO.totalCards(S));
+    S.turn = p;   /* 총통 주인이 선이 아닐 수 있으므로 차례를 맞춰 확인한다 */
+    ok('들고치기: 그 달은 흔들기 후보', MATGO.legalActions(S, p).shake.indexOf(m) >= 0, JSON.stringify(MATGO.legalActions(S, p).shake));
+  }
+  /* 보너스 드로우로 네 장 완성 → 총통 선택 */
+  const S = fresh();
+  const M = 4;
+  const cs = ofMonth(S, M);
+  cs.forEach(x => { if (S.hands.me.includes(x) || S.floor.includes(x)) moveTo(S, x, S.deck); });
+  moveTo(S, cs[0], S.hands.me);
+  moveTo(S, cs[1], S.hands.me);
+  moveTo(S, cs[2], S.hands.me);
+  const bonus = giveTo(S, anyBonus(S).id, S.hands.me);
+  S.floor = S.floor.filter(x => { if (x.month === M) { S.deck.push(x); return false; } return true; });
+  deckTop(S, cs[3]);
+  S.turn = 'me';
+  const st = MATGO.play(S, 'me', { type: 'bonus', id: bonus.id }, {});
+  ok('보너스 드로우 총통: 선택 대기', !!S.pending && S.pending.kind === 'chongtong' && S.pending.source === 'bonus',
+    S.pending ? S.pending.kind + '/' + S.pending.source : 'none');
+  ok('보너스 드로우 총통: 네 장 인식', S.pending && S.pending.month === M && S.pending.cards.length === 4, JSON.stringify({ m: S.pending && S.pending.month, n: S.pending && S.pending.cards.length }));
+  const stc = MATGO.resolveChongtong(S, 'take');
+  ok('보너스 드로우 총통: 10점 승리', S.over && S.overReason === 'chongtong' && S.chongtongType === 'bonus',
+    S.overReason + '/' + S.chongtongType);
+  ok('보너스 드로우 총통: 이벤트', stc.events.some(e => e.k === 'chongtong'), JSON.stringify(stc.events));
+})();
+
+/* ---------- ⑨ AI는 덱 내용을 보지 않는다 ---------- */
+(function () {
+  const src = require('fs').readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
+  const from = src.indexOf('AI — 부정행위 없는 수읽기');
+  const aiPart = from >= 0 ? src.slice(from, src.indexOf('root.MATGO')) : '';
+  ok('AI 구역: peekFlip(덱 엿보기) 없음', aiPart.indexOf('peekFlip') < 0);
+  ok('AI 구역: S.deck[...] 직접 접근 없음', !/S\.deck\s*\[/.test(aiPart), (aiPart.match(/S\.deck/g) || []).length + '회 등장');
+  /* 같은 국면에서 덱 순서만 뒤집어도 hard는 같은 수를 고른다 */
+  const S = fresh();
+  S.turn = 'ai';
+  const a1 = MATGO.aiAction(S, 'ai', 'hard');
+  S.deck.reverse();
+  const a2 = MATGO.aiAction(S, 'ai', 'hard');
+  ok('AI hard: 덱 순서가 달라도 같은 수', JSON.stringify(a1) === JSON.stringify(a2), JSON.stringify(a1) + ' vs ' + JSON.stringify(a2));
+  ok('AI hard: 덱 내용이 달라도 같은 수(확률만 사용)', (() => {
+    const S2 = fresh(); S2.turn = 'ai';
+    const before = JSON.stringify(MATGO.aiAction(S2, 'ai', 'hard'));
+    /* 덱의 카드들을 서로 자리만 바꾼다(총수·분포는 같다) */
+    for (let i = 0; i < S2.deck.length - 1; i += 2) { const t = S2.deck[i]; S2.deck[i] = S2.deck[i + 1]; S2.deck[i + 1] = t; }
+    const after = JSON.stringify(MATGO.aiAction(S2, 'ai', 'hard'));
+    return before === after;
+  })());
+})();
+
+/* ---------- ⑩ 새 규칙이 일반 대국을 깨지 않는지: 무작위 2000국 ---------- */
 (function () {
   let s4 = 777;
   const rng4 = () => { s4 = (s4 * 1664525 + 1013904223) >>> 0; return s4 / 4294967296; };

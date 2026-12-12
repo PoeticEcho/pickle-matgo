@@ -142,8 +142,7 @@ TEST_B = r"""() => {
 }"""
 
 # C) 뻑 생성 시 판쓸이 없음 / 뻑 먹기 시 판쓸이 붙음
-TEST_C = r"""() => {
-  const setPi = (n) => {
+TEST_C = r"""() => {  const setPi = (n) => {
     const zones = () => [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(p => p.cards));
     const pis = [], doubles = [];
     zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'pi') pis.push(c); if (c.kind === 'double') doubles.push(c); }));
@@ -191,6 +190,74 @@ TEST_C = r"""() => {
   const takeNoDeck = runTake(true);
 
   return { peokMake: make, peokTake: take, peokTakeNoDeck: takeNoDeck };
+}"""
+
+
+# D) 나가리여도 그 판의 뻑·따닥 보너스 금액은 정산된다
+TEST_D = r"""() => {
+  const before = stats.money;
+  S.bonusPts.me = 14; S.bonusPts.ai = 0;   /* 3연뻑·첫따닥 등으로 받은 금액 */
+  S.stake = 100;
+  S.hands.me.slice(0, 2).forEach(c => { const g = __pull(c.id); if (g) S.hands.ai.push(g); });
+  S.hands.ai.slice(0, 2).forEach(c => { const g = __pull(c.id); if (g) S.hands.me.push(g); });
+  endExhaust();
+  return {
+    before: before, after: stats.money, delta: stats.money - before,
+    draws: stats.draws, result: S.result && {
+      type: S.result.type, bonusNet: S.result.bonusNet, bonusMoney: S.result.bonusMoney,
+      nagariMult: S.result.nagariMult, cards: MATGO.totalCards(S)
+    },
+    sheet: !document.querySelector('#overlay').classList.contains('hidden')
+  };
+}"""
+
+# E) 총통/들고치기 선택 창 — 들고치면 계속, 총통이면 10점 승리
+TEST_E_OPEN = r"""() => {
+  ['m05-01', 'm05-02', 'm05-03', 'm05-04'].forEach(id => { const c = __pull(id); if (c) S.hands.me.push(c); });
+  MATGO.sortHand(S.hands.me);
+  S.pending = { p: 'me', kind: 'chongtong', month: 5, source: 'bonus', cards: S.hands.me.filter(c => c.month === 5) };
+  S.over = false; S.result = null; S.awaiting = false; S.held = { me: [], ai: [] };
+  render();
+  window.__cc = resolveChongtongChoice();
+  return { cards: MATGO.totalCards(S), hand: S.hands.me.length };
+}"""
+TEST_E_HOLD = r"""() => ({
+  over: !!S.over, pending: !!S.pending, held: S.held.me.slice(), shakeN: S.shakeN.me,
+  over5: S.hands.me.filter(c => c.month === 5).length, panel: !document.querySelector('#goPop').classList.contains('hidden'),
+  popOpen: document.body.classList.contains('pop-open'), cards: MATGO.totalCards(S),
+  steps: VLOG_REC.status().steps
+})"""
+TEST_E_TAKE_OPEN = r"""() => {
+  S.pending = { p: 'me', kind: 'chongtong', month: 5, source: 'hand', cards: S.hands.me.filter(c => c.month === 5) };
+  S.over = false; S.result = null;
+  window.__cc2 = resolveChongtongChoice();
+  return true;
+}"""
+TEST_E_TAKE = r"""() => ({
+  over: !!S.over, reason: S.overReason, winner: S.winner, type: S.chongtongType,
+  pts: S.result && S.result.pts, playerWon: S.result && S.result.playerWon, cards: MATGO.totalCards(S)
+})"""
+
+# F) 홈에서 바꾸운 난이도가 실제 AI(S.diff)에 적용된다
+TEST_F = r"""async () => {
+  const out = { steps: [] };
+  const pick = (sel) => { const el = document.querySelector(sel); if (el) el.click(); };
+  /* 매직 상대를 고르고 난이도 버튼을 눌러 보통→고수 */
+  pick('#oppGrid .opp[data-id="magic"]');
+  await new Promise(r => setTimeout(r, 60));
+  out.diffHome = settings.diff;
+  pick('#optDiff');
+  await new Promise(r => setTimeout(r, 60));
+  out.diffAfterToggle = settings.diff;
+  out.diffLabel = (document.querySelector('#diffVal') || {}).textContent;
+  /* 대국 시작 — S.diff가 홈 설정을 따라야 한다 */
+  window.waitForMove = () => new Promise(() => {});
+  pick('#startBtn');
+  await new Promise(r => setTimeout(r, 700));
+  out.gameDiff = S && S.diff;
+  out.aiTag = (document.querySelector('#aiTag') || {}).textContent;
+  out.gTitle = (document.querySelector('#gTitle') || {}).textContent;
+  return out;
 }"""
 
 
@@ -251,6 +318,47 @@ def main():
         assert c['peokTakeNoDeck']['piAfter'] == c['peokTakeNoDeck']['piBefore'] - 2, c['peokTakeNoDeck']
         assert c['peokTakeNoDeck']['cards'] == 50 and c['peokTakeNoDeck']['inv'], c['peokTakeNoDeck']
         print('C OK (뻑 먹기 1 · 더미 비면 판쓸이까지 2)')
+
+        print('== D) 나가리에서도 뻑·따닥 보너스 금액 정산 ==')
+        d = pg.evaluate(TEST_D)
+        print(json.dumps(d, ensure_ascii=False, indent=1))
+        assert d['result']['type'] == 'nagari', d
+        assert d['result']['bonusNet'] == 14 and d['result']['bonusMoney'] == 1400, d
+        assert d['delta'] == 1400, d
+        assert d['result']['cards'] == 50, d
+
+        print('== E) 총통 선택 창 — 들고치기 / 총통 ==')
+        e0 = pg.evaluate(TEST_E_OPEN)
+        print('open', json.dumps(e0, ensure_ascii=False))
+        pg.wait_for_selector('#goPop:not(.hidden) .gp-b[data-v=\"hold\"]', timeout=5000)
+        pg.click('#goPop .gp-b[data-v=\"hold\"]')
+        pg.wait_for_timeout(700)
+        e1 = pg.evaluate(TEST_E_HOLD)
+        print('after hold', json.dumps(e1, ensure_ascii=False))
+        assert not e1['over'] and not e1['pending'] and not e1['panel'] and not e1['popOpen'], e1
+        assert e1['held'] == [5] and e1['over5'] == 4, e1
+        assert e1['cards'] == 50, e1
+        pg.evaluate(TEST_E_TAKE_OPEN)
+        pg.wait_for_selector('#goPop:not(.hidden) .gp-b[data-v=\"take\"]', timeout=5000)
+        pg.click('#goPop .gp-b[data-v=\"take\"]')
+        pg.wait_for_timeout(900)
+        e2 = pg.evaluate(TEST_E_TAKE)
+        print('after take', json.dumps(e2, ensure_ascii=False))
+        assert e2['over'] and e2['reason'] == 'chongtong' and e2['winner'] == 'me', e2
+        assert e2['pts'] == 10 and e2['playerWon'] is True and e2['cards'] == 50, e2
+        print('D OK (나가리 보너스 +1400원)')
+        print('E OK (들고치기 → 계속 / 총통 → 10점 승리)')
+
+        print('== F) 난이도 토글이 실제 AI에 적용 ==')
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1', wait_until='load')
+        pg.wait_for_timeout(300)
+        f = pg.evaluate(TEST_F)
+        print(json.dumps(f, ensure_ascii=False))
+        assert f['diffHome'] == 'normal', f
+        assert f['diffAfterToggle'] == 'hard' and f['diffLabel'] == '고수', f
+        assert f['gameDiff'] == 'hard', f
+        assert '고수' in (f['aiTag'] or '') and '고수' in (f['gTitle'] or ''), f
+        print('F OK (홈 고수 → S.diff 고수)')
 
         print('errors', errs)
         print('==== RULES TEST', 'PASS' if not errs else 'FAIL')

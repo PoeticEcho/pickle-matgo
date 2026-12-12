@@ -238,7 +238,8 @@ let seed2 = parseInt(process.argv[3] || '20261206', 10);
 const rng2 = () => { seed2 = (seed2 * 1664525 + 1013904223) >>> 0; return seed2 / 4294967296; };
 const stats = {
   games: 0, steps: 0, bombs: 0, nades: 0, bombCardsMade: 0, bombFlips: 0, steals: 0,
-  bonusEvents: 0, peokTags: 0, ttadak: 0, jok: 0, sweeps: 0,
+  bonusEvents: 0, bonusSteals: 0, shakes: 0, multiShake: 0, holds: 0, chongtongChoice: 0,
+  peokTags: 0, ttadak: 0, jok: 0, sweeps: 0,
   reasons: {}, maxHandDiff: 0, bombCardGames: 0
 };
 const problems = [];
@@ -272,7 +273,11 @@ for (let g = 0; g < N; g++) {
             if (e.tag === 'jok') stats.jok++;
             if (e.tag === 'ttadak') stats.ttadak++;
             if (e.tag === 'sweep') stats.sweeps++;
+            if (e.tag === 'bonus') stats.bonusSteals++;
           }
+          if (e.k === 'shake') { stats.shakes++; if (e.n > 1) stats.multiShake++; }
+          if (e.k === 'hold') stats.holds++;
+          if (e.k === 'chongtong') stats.chongtongChoice++;
           if (e.k === 'bonus') stats.bonusEvents++;
           if (e.k === 'tag' && e.tag === '뻑') stats.peokTags++;
         }
@@ -294,9 +299,13 @@ for (let g = 0; g < N; g++) {
 }
 
 const fails = out.filter(o => !o.ok);
+/* 새 규칙이 자동 대국에서도 실제로 나오는지 */
+ok('자동 대국: 보너스패 피 뺏기 등장', stats.bonusSteals > 0, stats.bonusSteals);
+ok('자동 대국: 여러 번 흔들기 등장', stats.multiShake > 0, stats.multiShake + '/' + stats.shakes);
+ok('자동 대국: 총통·들고치기 선택 처리', stats.chongtongChoice + stats.holds > 0 || stats.reasons.chongtong > 0,
+  JSON.stringify({ c: stats.chongtongChoice, h: stats.holds, r: stats.reasons }));
 out.forEach(o => console.log((o.ok ? 'OK   ' : 'FAIL ') + o.name + (o.detail ? '  [' + o.detail + ']' : '')));
-console.log(`\n---- 단위 검증: ${out.length - fails.length}/${out.length} 통과`);
-console.log('---- 자동 대국:', JSON.stringify(stats, null, 1));
+console.log(`\n---- 단위 검증: ${out.length - fails.length}/${out.length} 통과`);console.log('---- 자동 대국:', JSON.stringify(stats, null, 1));
 console.log('---- 문제:', problems.length);
 problems.slice(0, 15).forEach(p => console.log('  -', p));
 process.exit(fails.length === 0 && problems.length === 0 ? 0 : 1);

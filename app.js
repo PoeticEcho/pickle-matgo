@@ -61,7 +61,8 @@ const VLOG = (function () {
   const TYPE_KO = {
     card: '손패 내기', bonus: '보너스 피 사용', flip: '폭탄 패로 더미 뒤집기',
     shake: '흔들기 선언', bomb: '폭탄 · 수류탄', pass: '낼 패 없음(더미 뒤집기)',
-    pick: '바닥패 선택', gukjin: '국진 선택', go: '고', stop: '스톱', init: '초기 배분', end: '판 종료'
+    pick: '바닥패 선택', gukjin: '국진 선택', go: '고', stop: '스톱', init: '초기 배분', end: '판 종료',
+    chongtong: '총통 선택', hold: '들고치기'
   };
   const MAX_ROUNDS = 2, MAX_STEPS = 700, MAX_EVENTS = 120;
   const pad = n => (n < 10 ? '0' : '') + n;
@@ -1213,7 +1214,8 @@ function waitForMove() {
       setHint('폭탄 패 차례 — 덱을 눌러 한 장 뒤집으세요', true);
     } else {
       const has = S.hands.me.some(c => c.month !== 0 && c.kind !== 'bomb' && S.floor.some(f => f.month === c.month));
-      setHint(has ? '내 차례 — 낼 패를 고르세요' : '내 차례 — 낼 패를 고르세요 (맞지 않으면 바닥에 깔립니다)', true);
+      const sh = canShake('me');
+      setHint(sh ? '내 차례 — 낼 패를 고르거나 흔들 수 있습니다' : (has ? '내 차례 — 낼 패를 고르세요' : '내 차례 — 낼 패를 고르세요 (맞지 않으면 바닥에 깔립니다)'), true);
     }
   });
 }
@@ -1667,7 +1669,8 @@ async function startGame() {
   const opp = OPPS.find(o => o.id === settings.opp) || OPPS[0];
   const firstOpt = (nextFirst === 'me' || nextFirst === 'ai') ? nextFirst : undefined;
   S = MATGO.createGame({ bonus: settings.bonus, first: firstOpt });
-  S.diff = opp.diff;
+  /* 홈에서 고른 난이도가 그대로 AI에 적용되게 한다(상대 카드를 고르면 settings.diff가 그 상대 기본값이 된다) */
+  S.diff = settings.diff || opp.diff;
   S.oppId = opp.id;
   S.stake = settings.stake;
   S.awaiting = false;
@@ -1682,6 +1685,12 @@ async function startGame() {
   await sleep(380);
   if (!S) return;
   if (S.over && S.overReason === 'chongtong') { await finishChongtong(); return; }
+  if (S.pending && S.pending.kind === 'chongtong') {
+    /* 시작 손패 총통 — 총통과 들고치기 중 고른다 */
+    const cont = await resolveChongtongChoice();
+    if (!S) return;
+    if (!cont) { await sleep(500); await showResult(); return; }
+  }
   say('start');
   setTimeout(() => {
     if (!S || S.over) return;
@@ -1778,10 +1787,17 @@ async function applyTurn(p, action, snap, pre, actInfo) {
   settleIfEngineOver();
   let ended = st.endTurn;
 
-  /* 선택 대기(국진 열끗/쌍피 · 뒤집은 패 바닥 두 장)를 끝날 때까지 이어서 처리 */
+  /* 선택 대기(국진 열끗/쌍피 · 뒤집은 패 바닥 두 장 · 총통/들고치기)를 끝날 때까지 이어서 처리 */
   let pend = st.pending || null;
   let guard = 0;
   while (pend && guard++ < 5) {
+    if (pend.kind === 'chongtong') {
+      const cont = await resolveChongtongChoice();
+      if (!S || S.over) return false;
+      if (!cont) return false;
+      pend = null;      /* 들고치기 — 같은 차례를 이어서 둔다 */
+      continue;
+    }
     if (pend.kind === 'gukjin') {
       const yd = MATGO.gukjinPreview(S, p, 'yeol');
       const dd = MATGO.gukjinPreview(S, p, 'double');
@@ -2152,7 +2168,7 @@ async function animUseBomb(e, snap) {
   await sleep(70);
 }
 /* 상대 피 구역 → 내 피 구역 (또는 반대) */
-const STEAL_TXT = { jok: '쪽', bomb: '폭탄', nade: '수류탄', sweep: '판쓸이', peokeat: '뻑 먹기', jappeok: '자뻑', ttadak: '따닥' };
+const STEAL_TXT = { jok: '쪽', bomb: '폭탄', nade: '수류탄', sweep: '판쓸이', peokeat: '뻑 먹기', jappeok: '자뻑', ttadak: '따닥', bonus: '보너스' };
 async function fxSteal(e) {
   const card = e.card;
   const toP = e.to, fromP = e.from;
@@ -2436,6 +2452,72 @@ function gukjinPanel(card, yDetail, dDetail) {
   });
 }
 
+/* 총통 — 총통(10점 승리)과 들고치기(계속 진행) 중 고른다 */
+function chongtongPanel(pend) {
+  return new Promise(resolve => {
+    const fl = $('#flash');
+    if (fl) fl.classList.remove('on');
+    const bb = $('#bubble');
+    if (bb) bb.classList.remove('on');
+    const inner = $('#goPopInner');
+    const mn = MONTH_NAMES[pend.month];
+    inner.innerHTML =
+      '<div class="gp-top"><b class="gp-title">총통! ' + mn + ' 네 장</b></div>' +
+      '<div class="gp-flip">' + cardImg(pend.cards[0]) + '<small>' + mn + ' 네 장을 손에 쥐고 있습니다</small></div>' +
+      '<div class="gp-guk-note">지금 <b>총통(10점)</b>으로 이기거나, <b>들고치고</b> 계속 두어 흔들기 ×2까지 노릴 수 있습니다.</div>' +
+      '<div class="gp-btns">' +
+      '<button class="gp-b gp-gukb" data-v="take"><b>총통</b><small>바로 승리 · 10점</small></button>' +
+      '<button class="gp-b gp-gukb sd" data-v="hold"><b>들고치기</b><small>계속 진행 · 흔들기 ×2</small></button>' +
+      '</div>';
+    $('#goPop').classList.remove('hidden');
+    setPopOpen(true);
+    $$('.gp-b[data-v]', inner).forEach(b => b.addEventListener('click', () => {
+      sfx('tap');
+      const v = b.dataset.v === 'hold' ? 'hold' : 'take';
+      hideGoPop();
+      resolve(v);
+    }));
+  });
+}
+
+/* 총통/들고치기 선택 대기(S.pending.kind === 'chongtong')에 답한다.
+   true면 들고치기로 판이 계속되고, false면 판이 끝난다(결과 창은 부르는 쪽이 띄운다). */
+async function resolveChongtongChoice() {
+  if (!S || S.over || !S.pending || S.pending.kind !== 'chongtong') return false;
+  const pend = S.pending, p = pend.p, mine = (p === 'me');
+  flash('총통!');
+  sfx('win');
+  render();
+  let mode;
+  if (mine) {
+    setHint('총통 — 바로 이길까요, 들고칠까요?', true);
+    mode = await chongtongPanel(pend);
+    if (!mode) mode = 'take';
+  } else {
+    setHint('상대가 총통을 고민 중…');
+    await sleep(520);
+    mode = MATGO.aiChongtong(S, p, S.diff || 'normal');
+  }
+  if (!S || S.over) return false;
+  const pre = VLOG.zoneMap(S);
+  const st = MATGO.resolveChongtong(S, mode);
+  vlogStep('chongtong', {
+    type: 'chongtong', label: mode === 'hold' ? '들고치기' : '총통 선언',
+    player: mine ? 'player' : 'ai', month: pend.month, monthName: MONTH_NAMES[pend.month],
+    mode: mode, source: pend.source
+  }, st.events, pre, {});
+  render();
+  if (mode === 'hold') {
+    flash('들고치기');
+    const who = mine ? '내가' : (OPPS.find(o => o.id === S.oppId) || OPPS[0]).name + '가';
+    toast(who + ' ' + MONTH_NAMES[pend.month] + ' 네 장을 들고치고 계속 갑니다');
+    await sleep(340);
+    return true;
+  }
+  finishRound(p, 'chongtong');
+  return false;
+}
+
 /* ---------------- 정산 ---------------- */
 /* 엔진이 판을 끝냈으면(3뻑·총통) 결과 창까지 정산한다 */
 function settleIfEngineOver() {
@@ -2492,6 +2574,14 @@ function endExhaust() {
   S.over = true;
   S.overReason = 'exhaust';
   stats.draws++;
+  /* 나가리여도 그 판에 오간 첫뻑·연뻑·따닥 금액은 정산한다(한게임은 받는 즉시 지급) */
+  const stake = S.stake || settings.stake;
+  const bonusNet = (S.bonusPts.me - S.bonusPts.ai) || 0;
+  const bonusMoney = bonusNet * stake;
+  const before = stats.money;
+  stats.money += bonusMoney;
+  let refilled = false;
+  if (stats.money <= 0) { stats.money = 10000; refilled = true; }
   saveLS(LS_KEY.stats, stats);
   nagariMult = Math.min(64, nagariMult * 2);
   nextFirst = S.first;
@@ -2499,7 +2589,9 @@ function endExhaust() {
     type: 'nagari',
     md: scoreDetail(S.captured.me),
     ad: scoreDetail(S.captured.ai),
-    nagariMult: nagariMult
+    nagariMult: nagariMult,
+    bonusNet: bonusNet, bonusMoney: bonusMoney,
+    before: before, refilled: refilled, stake: stake
   };
   vlogEnd('exhaust', S.result);
   render();
@@ -2512,7 +2604,12 @@ async function showResult() {
     const res = await modal({
       title: '나가리',
       sub: '아무도 스톱하지 못하고 패가 다 떨어졌습니다.<br>다음 판은 이긴 점수가 <b>×' + r.nagariMult + '</b>가 됩니다.',
-      body: '<div class="settle-hero"><div class="big draw">나가리</div><div class="sm">' + r.md.total + ' : ' + r.ad.total + '</div></div>' + logLinkHtml(),
+      body: '<div class="settle-hero"><div class="big draw">나가리</div><div class="sm">' + r.md.total + ' : ' + r.ad.total + '</div></div>' +
+        (r.bonusNet
+          ? '<div class="rows"><div class="row ' + (r.bonusNet > 0 ? 'plus' : 'minus') + '"><span class="k">뻑·따닥 보너스</span><b>' +
+            (r.bonusNet > 0 ? '+' : '−') + Math.abs(r.bonusNet) + '점 상당 · ' + (r.bonusMoney > 0 ? '+' : '−') + fmt(Math.abs(r.bonusMoney)) + '원</b></div>' +
+            '<div class="row"><span class="k">보유금</span><b>' + fmt(r.before) + ' → ' + fmt(stats.money) + '원</b></div></div>'
+          : '') + logLinkHtml(),
       actions: [{ label: '한 판 더', value: 'again' }, { label: '로비로', value: 'home', cls: 'ghost' }]
     });
     if (res === 'again') { await startGame(); } else { goHome(); }
@@ -2529,7 +2626,7 @@ async function showResult() {
       ? row('3연뻑 (첫뻑 7 + 2연뻑 14 + 3연뻑 21 + 7)', '49점', 'plus')
       : row('3뻑 — 뻑한 쪽 승리', '7점', 'plus');
   } else if (r.chongtongType) {
-    rows += row(r.chongtongType === 'floor' ? '바닥 총통 · 선 승리' : '손패 총통', '10점', 'plus');
+    rows += row(r.chongtongType === 'floor' ? '바닥 총통 · 선 승리' : r.chongtongType === 'bonus' ? '보너스로 총통' : '손패 총통', '10점', 'plus');
   } else {
     rows += row(wName + ' 기본 점수', r.base + '점');
   }
@@ -2543,7 +2640,7 @@ async function showResult() {
   const quote = pickLine(win ? 'lose' : 'win');
   const reasonTxt = r.reason === 'stop' ? (win ? '스톱 승리' : '상대 스톱')
     : r.reason === 'peok3' ? (r.peok3 && r.peok3.consecutive ? '3연뻑 49점 승리' : '3뻑 승리')
-      : r.reason === 'chongtong' ? (r.chongtongType === 'floor' ? '바닥 총통 승리' : '총통 승리')
+      : r.reason === 'chongtong' ? (r.chongtongType === 'floor' ? '바닥 총통 승리' : r.chongtongType === 'bonus' ? '보너스 총통 승리' : '총통 승리')
         : '점수 승부';
   const myD = scoreDetail(S.captured.me);
   const opD = scoreDetail(S.captured.ai);
@@ -2592,20 +2689,20 @@ function showJokbo() {
     jr([C(1, 'pi'), C(2, 'pi'), C(3, 'pi'), C(5, 'pi'), C(6, 'pi'), C(7, 'pi'), C(9, 'pi'), C(10, 'pi'), C(11, 'pi'), C(4, 'pi')], '<b>10장</b>부터 1점, 한 장마다 +1', '1점~') +
     jr([C(11, 'double'), C(12, 'double'), C(0, 'double')], '<b>쌍피</b> · 11월 오동·12월 비·보너스 쌍피 — 각 피 2장', '2장') + '</div>');
   const rules = '<div class="jk-sec"><h4>특수 규칙</h4><div class="rules"><ul>' +
-    '<li><b>쪽</b> — 낸 패가 어느 것도 맞지 않았는데 뒤집은 패가 그 패와 같은 월이면 두 장을 먹고 상대 피 1장을 뺏습니다.</li>' +
-    '<li><b>따닥</b> — 바닥에 같은 월 2장이 있는데 뒤집은 패까지 그 달이면 네 장을 모두 먹고 상대 피 1장을 뺏습니다. 그 판의 <b>첫 따닥</b>이면 7점 상당 금액을 더 받습니다.</li>' +
-    '<li><b>국진</b> — 9월 국화 열끗(국진)은 <b>먹은 직후</b> 열끗 1장 또는 쌍피(피 2장) 중 하나로 정합니다(피클 룰). 고른 한쪽으로만 점수·정산에 들어가고, 정한 뒤에 고/스톱을 판정합니다. 상대(AI)는 지금 점수가 높은 쪽을 스스로 고릅니다.</li>' +
-    '<li><b>뻑</b> — 바닥 1장에 패를 냈는데 뒤집은 패까지 같은 달이면 세 장이 바닥에 남습니다(쌌다). 그 달 네 번째 장을 내거나 뒤집은 사람이 네 장을 모두 먹고 피 1장을 뺏으며, 자기가 싼 것을 자기가 먹으면(자뻑) 2장을 뺏습니다. <b>첫뻑 7점</b>은 <b>자기 첫 패 내기 차례</b>에 난 뻑에만 주고(두 번째 이후 차례의 첫 뻑은 0점), 같은 사람이 차례마다 연달아 뻑하면 <b>2연뻑 14점 · 3연뻑 21점</b> 상당을 받습니다. 한 판에 뻑 3번이면 뻑한 쪽이 즉시 승리하며, 연속 3연뻑은 <b>49점 고정</b>(7+14+21+7), 연속이 아닌 3뻑은 <b>7점</b>입니다.</li>' +
+    '<li><b>쪽</b> — 낸 패가 어느 것도 맞지 않았는데 뒤집은 패가 그 패와 같은 월이면 두 장을 먹고 상대 피 1장을 뺏습니다. <b>마지막 손패의 쪽</b>은 두 장은 먹되 상대 피를 뺏지 않습니다.</li>' +
+    '<li><b>따닥</b> — 바닥에 같은 월 2장이 있는데 뒤집은 패까지 그 달이면 네 장을 모두 먹고 상대 피 1장을 뺏습니다. 그 판의 <b>첫 따닥</b>이면 7점 상당 금액을 더 받습니다(마지막 손패의 따닥도 그대로 인정).</li>' +
+    '<li><b>국진</b> — 9월 국화 열끗(국진)은 <b>먹은 직후</b> 열끗 1장 또는 쌍피(피 2장) 중 하나로 정합니다(피클 룰). 고른 한쪽으로만 점수·정산에 들어가고, 정한 뒤에 고/스톱을 판정합니다. 상대(AI)는 지금 유효점수(점수 × 배수)가 높은 쪽을 스스로 고릅니다.</li>' +
+    '<li><b>뻑</b> — 바닥 1장에 패를 냈는데 뒤집은 패까지 같은 달이면 세 장이 바닥에 남습니다(쌌다). 그 달 네 번째 장을 내거나 뒤집은 사람이 네 장을 모두 먹고 피 1장을 뺏으며, 자기가 싼 것을 자기가 먹으면(자뻑) 2장을 뺏습니다. <b>마지막 손패</b>에서는 뻑이 되지 않고 낸 패와 바닥 패를 그대로 먹습니다. <b>첫뻑 7점</b>은 <b>자기 첫 패 내기 차례</b>에 난 뻑에만 주고(두 번째 이후 차례의 첫 뻑은 0점), 같은 사람이 차례마다 연달아 뻑하면 <b>2연뻑 14점 · 3연뻑 21점</b> 상당을 받습니다. 한 판에 뻑 3번이면 뻑한 쪽이 즉시 승리하며, 연속 3연뻑은 <b>49점 고정</b>(7+14+21+7), 연속이 아닌 3뻑은 <b>7점</b>입니다.</li>' +
     '<li><b>폭탄</b> — 손에 같은 월 3장 + 바닥에 1장이면 네 장을 모두 먹고 상대 피 1장을 뺏으며 <b>×2</b>. 낸 3장 대신 손패에 <b>폭탄 패 2장</b>이 생기고, 그 패를 누르거나 덱을 누르면 손패를 내지 않고 더미만 한 장 뒤집습니다(두 차례). 폭탄·수류탄을 쓴 <b>그 차례의 더미 한 장도 낸 사람이 직접 뒤집습니다</b>.</li>' +
     '<li><b>수류탄</b> — 바닥에 같은 월 2장, 손에 그 나머지 2장이면 네 장을 모두 먹고 피 1장(배수 없음). 폭탄 패 1장이 생기며, 그 차례의 더미 한 장도 낸 사람이 직접 뒤집습니다.</li>' +
-    '<li><b>흔들기</b> — 첫 패를 내기 전, 손에 같은 월 3장이고 바닥에 그 달이 없을 때 세 장을 공개하고 선언. <b>×2</b>, 그 차례에 계속 패를 냅니다.</li>' +
+    '<li><b>흔들기</b> — 손에 같은 월 3장(바닥·뻑 더미에 그 달이 없음)이면 <b>어느 차례에나</b> 세 장을 공개하고 선언합니다. 선언마다 <b>×2</b>가 쌓이고(두 번이면 ×4, 세 번이면 ×8), 같은 달은 한 번만 흔들 수 있지만 여러 달을 여러 번 흔들 수 있습니다. 선언한 차례에 계속 패를 냅니다.</li>' +
     '<li><b>판쓸이(쓸)</b> — 턴이 끝날 때 바닥 패를 모두 가져가 바닥이 비어 있으면 상대 피 1장을 뺏습니다. 판정은 <b>턴이 최종 종료될 때</b> 하므로, 손패로 바닥을 비웠어도 그 수에 뒤집은 패가 바닥에 남으면 판쓸이가 아닙니다. 쪽·따닥·뻑 먹기로 같은 수에 이미 피를 뺐어도 바닥까지 다 비우면 판쓸이 피 1장을 더 뺏습니다(한 턴에 판쓸이는 한 번). 단, <b>마지막 손패 턴</b>(그 수로 손패가 다 비고 쓸 수 있는 폭탄 패도 없을 때)의 판쓸이는 바닥 패만 먹고 <b>상대 피는 뺏지 않습니다</b>(피클 룰).</li>' +
     '<li><b>고/스톱</b> — 7점 이상이면 선택. 1고 +1점, 2고 +2점, 3고부터 +(고 횟수)점에 ×2·×4·×8. 고를 부른 뒤 점수가 오르지 않으면 고도 스톱도 하지 못하고 그대로 상대 턴으로 넘어갑니다.</li>' +
-    '<li><b>배수</b> — 멍따(열끗 7장) ×2 · 흔들기·폭탄 각 ×2 · 광박(광으로 이기고 상대 광 0장) ×2 · 피박(피로 이기고 상대 피 7장 이하) ×2 · <b>독박</b>(고를 부른 뒤 다시 고나 스톱 전에 상대가 스톱하면, 고한 쪽이 혼자 자기 점수의 2배를 물어요) ×2 · 나가리 ×2.</li>' +
-    '<li><b>쌍피</b> — 11월 오동 쌍피·12월 비 쌍피·보너스 쌍피 모두 피 2장으로 셉니다. 보너스 쌍피를 손에서 내면 바로 피로 들어가고 더미에서 한 장 받아 같은 차례를 이어 갑니다. 뒤집혀 나오면 먹고 한 장 더 뒤집습니다.</li>' +
+    '<li><b>배수</b> — 멍따(열끗 7장) ×2 · 흔들기·폭탄 각 ×2 · 광박(광으로 이기고 상대 광 0장) ×2 · 피박(피로 이기고 상대 피 <b>7장 이하 — 0장도 포함</b>) ×2 · <b>독박</b>(고를 부른 뒤 다시 고나 스톱 전에 상대가 스톱하면, 고한 쪽이 혼자 자기 점수의 2배를 물어요) ×2 · 나가리 ×2.</li>' +
+    '<li><b>쌍피</b> — 11월 오동 쌍피·12월 비 쌍피·보너스 쌍피 모두 피 2장으로 셉니다. 보너스 쌍피를 손에서 내면 <b>상대 피 1장을 빼앗고</b> 피로 들어가며, 더미에서 한 장 받아 같은 차례를 이어 갑니다. 뒤집혀 나오면 먹고 한 장 더 뒤집는데, <b>그 보너스패 직후에 뻑이 나면 보너스패도 뻑 패와 함께 바닥에 쌓입니다</b>.</li>' +
     '<li><b>바닥 2장 선택</b> — 바닥에 같은 월 2장이 있으면 가져올 한 장을 고릅니다.</li>' +
-    '<li><b>총통</b> — 처음 받은 손패에 한 달 네 장이 모이면 10점으로 즉시 승리. <b>바닥 총통</b>(바닥에 같은 달 네 장)이면 그 자리에서 즉시 끝나며 <b>선이 10점</b>으로 이깁니다.</li>' +
-    '<li><b>종료</b> — 양쪽 10장을 다 쓸 때까지 아무도 스톱하지 못하면 나가리(다음 판 점수 ×2).</li>' +
+    '<li><b>총통</b> — 한 달 네 장이 내 손에 모이면 <b>총통(10점)</b>과 <b>들고치기</b>(계속 진행해 흔들기 ×2까지 노림) 중 고를 수 있습니다. 시작 손패 총통도 마찬가지이고, 보너스로 받은 패까지 해서 네 장이 되어도 총통입니다. <b>바닥 총통</b>(바닥에 같은 달 네 장)이면 그 자리에서 즉시 끝나며 <b>선이 10점</b>으로 이깁니다.</li>' +
+    '<li><b>종료</b> — 양쪽 10장을 다 쓸 때까지 아무도 스톱하지 못하면 나가리(다음 판 점수 ×2). 나가리여도 그 판의 첫뻑·연뻑·따닥 금액은 그대로 정산됩니다.</li>' +
     '</ul></div></div>';
   const credit = '<div class="credit"><b>' + HWATU_CREDIT + '</b><br>보너스 쌍피 2장은 이 대국용으로 같은 양식에 맞춰 제작했습니다. · 4·5·7월 초단, 6·9·10월 청단, 1·2·3월 홍단<br><b>피클 룰</b> · 국진 획득 직후 열끗/쌍피 선택 · 마지막 손패 판쓸이는 피를 뺏지 않음</div>';
   const sh = openSheet('<h3>족보 · 규칙</h3><p class="sub">화투 48장 + 보너스 쌍피 2장. 7점부터 고/스톱.<br><span style="color:#8f836b">아래로 스크롤하면 대국 규칙도 볼 수 있습니다.</span></p>' + rows.join('') + rules + credit +
