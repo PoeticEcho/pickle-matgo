@@ -1,0 +1,17 @@
+{
+  "name": "pickle-matgo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "피클 맞고 — 한게임 신맞고 표준 규칙으로 두는 2인 화투 대전 (정적 웹앱)",
+  "license": "CC-BY-SA-4.0",
+  "homepage": "https://github.com/PoeticEcho/pickle-matgo",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node tests/rules_test.js && node tests/sim.js 400",
+    "test:rules": "node tests/rules_test.js",
+    "test:sim": "node tests/sim.js 400",
+    "test:ui": "python3 tests/ui_rules_test.py",
+    "test:browser": "python3 tests/browser_smoke.py"
+  },
+  "keywords": ["hwatu", "go-stop", "matgo", "card-game", "korean", "vanilla-js"]
+}

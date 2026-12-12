@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b271c">
+<meta name="description" content="피클 맞고 — 한게임 신맞고 표준 규칙으로 두는 2인 화투 대전. 브라우저에서 바로 실행되는 단일 페이지 게임이며, 한 판의 모든 수를 JSON 검증 로그로 내려받을 수 있습니다.">
+<meta name="color-scheme" content="dark">
+<!-- 대표 주소(중복 URL 방지) -->
+<link rel="canonical" href="https://poeticecho.github.io/pickle-matgo/">
+<!-- 파비콘: 화투 두 장을 부채꼴로 편 작은 배지 — 벡터(SVG) + 비트맵(PNG·ICO) + iOS 홈 화면 아이콘 -->
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+<title>피클 맞고</title>
+<!-- 공유 카드: Open Graph / Twitter Card -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="피클 맞고">
+<meta property="og:title" content="피클 맞고 — 한게임 신맞고 표준 2인 화투 대전">
+<meta property="og:description" content="설치 없이 바로 두는 2인 맞고. 표준 화투패·4구역 점수판·손맛 연출과 JSON 검증 로그까지.">
+<meta property="og:url" content="https://poeticecho.github.io/pickle-matgo/">
+<meta property="og:image" content="https://poeticecho.github.io/pickle-matgo/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="에메랄드 벨벳 펠트 위에 놓인 오이지 접시와 피클 캐릭터, 앞에는 펼쳐 놓은 화투 5장">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="피클 맞고 — 한게임 신맞고 표준 2인 화투 대전">
+<meta name="twitter:description" content="설치 없이 바로 두는 2인 맞고. 표준 화투패·4구역 점수판·손맛 연출과 JSON 검증 로그까지.">
+<meta name="twitter:image" content="https://poeticecho.github.io/pickle-matgo/og-image.jpg">
+<meta name="twitter:image:alt" content="에메랄드 벨벳 펠트 위의 '피클 맞고' 공유 카드 — 피클 캐릭터와 펼친 화투 5장">
+<!-- 웹폰트: 내려받지 못하거나 차단된 환경에서는 styles.css의 시스템 폰트(애플 SD 고딕·맑은 고딕·Noto Sans KR)로 자연스럽게 대체됩니다. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= HOME ================= -->
+  <section id="home" class="screen">
+    <div class="home-head">
+      <div class="logo">
+        <span class="emblem" aria-hidden="true"><svg viewBox="0 0 64 64" class="emblem-svg"><g transform="rotate(-14 27 38)"><rect x="14" y="17" width="24" height="38" rx="3.6" fill="#fffdf4"/><circle cx="26" cy="28" r="4.8" fill="#c0392b"/><rect x="18" y="43" width="15.5" height="2.6" rx="1.3" fill="#c0392b" opacity=".72"/></g><g transform="rotate(14 39 38)"><rect x="27" y="16" width="24" height="38" rx="3.6" fill="#fffdf4"/><circle cx="36" cy="27" r="4.4" fill="#3f7d4f"/><path d="M32.5 37.5h13v2.6h-13zM35 43h10.5v2.6H35z" fill="#3f7d4f" opacity=".8"/></g></svg></span>
+        <span class="logo-txt">피클 맞고<small>PICKLE MATGO</small></span>
+      </div>
+      <div class="wallet"><span class="coin">💰</span><span id="homeMoney">10,000</span></div>
+    </div>
+
+    <div class="me-strip">
+      <div class="avatar lg" id="meAvatar"></div>
+      <div class="me-meta">
+        <button class="nick" id="editNick">피클맨<span class="pen">✎</span></button>
+        <div class="char-pick" id="charPick"></div>
+      </div>
+      <div class="rec">
+        <div class="rec-line"><b id="statW">0</b><i>승</i><b id="statL">0</b><i>패</i></div>
+        <div class="rec-best">최고 <b id="statBest">0</b>점</div>
+      </div>
+    </div>
+
+    <div class="vs-title">대결할 피클 <span>한 명을 골라 주세요</span></div>
+    <div class="opp-grid" id="oppGrid"></div>
+
+    <div class="hero">
+      <div class="hero-inner">
+        <div class="fan" id="heroFan"></div>
+        <div class="hero-cap">5광 <b>15점</b> · 고도리 <b>5점</b><br><span>7점을 넘기면 <b>고? 스톱!</b></span></div>
+        <div class="hero-stats">
+          <div><b id="hW">0</b><span>승</span></div>
+          <div><b id="hL">0</b><span>패</span></div>
+          <div><b id="hD">0</b><span>무</span></div>
+          <div><b id="hBest">0</b><span>최고점</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings">
+      <div class="opt-row">
+        <button class="opt" id="optDiff">난이도 <b id="diffVal">보통</b></button>
+        <button class="opt" id="optStake">판돈 <b id="stakeVal">100원</b></button>
+      </div>
+      <div class="opt-row">
+        <button class="opt" id="optBonus">보너스 쌍피 <b id="bonusVal">ON</b></button>
+        <button class="opt" id="optSound">소리 <b id="soundVal">ON</b></button>
+        <button class="opt" id="optJokbo">족보</button>
+      </div>
+    </div>
+
+    <button class="gold-btn start" id="startBtn">대국 시작</button>
+    <div class="foot">최고 <b id="statBest2">0</b>점 · <button id="resetStats">전적 초기화</button> · <a class="log-home js-log-dl" href="#" download="pickle-matgo-log.json">검증 로그</a></div>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section id="game" class="screen hidden">
+    <div class="g-top">
+      <button class="icon-btn" id="btnQuit" aria-label="나가기">←</button>
+      <div class="g-title" id="gTitle">매직<em>보통</em></div>
+      <div class="g-right">
+        <div class="chip">💰 <b id="gMoney">10,000</b>원</div>
+        <button class="icon-btn" id="btnSound">🔊</button>
+      </div>
+    </div>
+
+    <div class="opp-zone">
+      <div class="opp-head">
+        <div class="avatar sm" id="aiAvatar"></div>
+        <div class="opp-meta"><b id="aiName">매직</b><span id="aiTag">초록 ㅍ · 보통</span></div>
+        <div class="score-chip" id="aiScore">0점</div>
+        <button class="mini" id="btnJokbo">족보</button>
+      </div>
+      <div class="hand-row" id="aiHand"></div>
+      <div class="capz" id="aiCap"></div>
+    </div>
+
+    <div class="board">
+      <div class="feltsign" aria-hidden="true"><span class="ring"></span><span class="t1">피클 맞고</span><span class="t2">PICKLE MATGO</span></div>
+      <div class="bubble" id="bubble"></div>
+      <div class="floor" id="floor"></div>
+      <div class="deck-wrap">
+        <div class="deck" id="deck" role="button" aria-label="더미 뒤집기"></div>
+        <div class="deck-num"><span id="deckCount">22</span>장</div>
+        <div class="deck-tip" id="deckTip">탭해서 뒤집기</div>
+      </div>
+      <div class="go-pop hidden" id="goPop"><div class="go-pop-inner" id="goPopInner"></div></div>
+    </div>
+
+    <div class="my-zone">
+      <div class="capz" id="myCap"></div>
+      <div class="my-head">
+        <div class="avatar sm" id="myAvatarG"></div>
+        <div class="my-meta"><b id="myNameG">피클맨</b><span id="goTag" class="go-tag hidden"></span><span id="shakeTag" class="shake-tag hidden">흔들</span></div>
+        <div class="score-chip" id="myScore">0점</div>
+      </div>
+      <div class="hand" id="myHand"></div>
+      <div class="my-bar">
+        <button class="act" id="btnShake" disabled>흔들</button>
+        <button class="act" id="btnBomb" disabled>폭탄</button>
+        <div class="hint" id="turnHint">대국 준비</div>
+      </div>
+    </div>
+
+    <div class="log-bar">
+      <a class="log-dl js-log-dl" id="btnLogJson" href="#" download="pickle-matgo-log.json" role="button" aria-label="이 판 검증 로그 JSON 다운로드">⬇ 검증 로그 JSON</a>
+      <span class="log-meta" id="logMeta">로그 없음</span>
+
+    </div>
+
+    <aside class="side">
+      <div class="side-card">
+        <h4>🀄 내 점수</h4>
+        <div class="side-pts" id="sidePts">0점</div>
+        <div class="side-row"><span class="k">광</span><b id="sGwang">0장</b></div>
+        <div class="side-row"><span class="k">열끗</span><b id="sYeol">0장</b></div>
+        <div class="side-row"><span class="k">띠</span><b id="sTti">0장</b></div>
+        <div class="side-row"><span class="k">피</span><b id="sPi">0장</b></div>
+        <div class="side-sep"></div>
+        <div class="side-row"><span class="k">고</span><b id="sGo">-</b></div>
+        <div class="side-row"><span class="k">정산 예상 배수</span><b id="sMult">×1</b></div>
+        <div class="side-tiny" id="sHint">5광 15점 · 고도리 5점 · 7점부터 고/스톱</div>
+      </div>
+      <div class="side-card">
+        <h4>🎴 진행</h4>
+        <div class="side-row"><span class="k">남은 더미</span><b id="sDeck">22장</b></div>
+        <div class="side-row"><span class="k">내 손패</span><b id="sMyHand">10장</b></div>
+        <div class="side-row"><span class="k">판돈</span><b id="sStake">100원</b></div>
+        <div class="side-sep"></div>
+        <button class="btn2 ghost" id="btnJokbo2" style="width:100%;font-size:14px;padding:9px">족보 · 규칙 보기</button>
+      </div>
+      <div class="side-card">
+        <h4>📊 전적</h4>
+        <div class="side-row"><span class="k">승 / 패 / 무</span><b id="sWL">0 / 0 / 0</b></div>
+        <div class="side-row"><span class="k">최고 점수</span><b id="sBest">0점</b></div>
+        <div class="side-row"><span class="k">보유금</span><b id="sMoney">10,000원</b></div>
+      </div>
+    </aside>
+  </section>
+</div>
+
+<div class="overlay hidden" id="overlay"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<div id="flash"></div>
+<div id="fxLayer" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

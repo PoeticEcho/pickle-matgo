@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""피클 맞고 — 화면에서 실제로 도는 룰 검증(Playwright)
+
+   사용: python3 tests/ui_rules_test.py
+        (준비: pip install playwright && playwright install chromium)
+
+ A) 고를 부른 뒤 점수가 오르지 않으면 고도 스톱도 못 하고 턴이 넘어간다 (app.js goStopCheck)
+ B) 쪽/따닥/뻑 먹기로 피를 뺀 같은 수에 바닥까지 비우면 판쓸이 피 1장 추가 (engine.js awardSweep)
+ C) 3장 뻑더미를 만든 수에는 판쓸이가 붙지 않는다 / 뻑 먹기로 바닥이 비면 붙는다
+"""
+import functools, json, os, sys, threading, http.server, socketserver
+# 리눅스에서 Chromium이 요구하는 라이브러리가 따로 깔려 있는 환경이면 경로를 덧붙인다
+_extra = [p for p in ('/workspace/.chromium-libs/usr/lib/x86_64-linux-gnu', '/workspace/.chromium-libs/usr/lib',
+                      '/workspace/tmp/libs/root/usr/lib/x86_64-linux-gnu', '/workspace/tmp/libs/root/usr/lib',
+                      '/workspace/tmp/syslibs') if os.path.isdir(p)]
+if _extra:
+    os.environ['LD_LIBRARY_PATH'] = ':'.join(_extra + [os.environ.get('LD_LIBRARY_PATH', '')])
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # 저장소 루트(index.html이 있는 곳)
+PORT = int(os.environ.get('MATGO_TEST_PORT', '8935'))
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+h = functools.partial(Q, directory=ROOT)
+socketserver.TCPServer.allow_reuse_address = True
+httpd = socketserver.TCPServer(('127.0.0.1', PORT), h)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+HELPERS = r"""() => {
+  window.__pull = (id) => {
+    const zones = () => [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(p => p.cards));
+    for (const z of zones()) {
+      const i = z.findIndex(c => c.id === id);
+      if (i >= 0) return z.splice(i, 1)[0];
+    }
+    return null;
+  };
+  window.__clearFloorAndPeok = () => {
+    S.floor.splice(0).forEach(c => S.captured.ai.push(c));
+    S.peoks.forEach(pk => pk.cards.forEach(c => S.captured.ai.push(c)));
+    S.peoks = []; S.peokCount = { me: 0, ai: 0 };
+  };
+  window.__piOf = (list) => { let n = 0; list.forEach(c => { if (c.kind === 'double') n += 2; else if (c.kind === 'pi') n += 1; }); return n; };
+  window.__freeze = () => { window.waitForMove = () => new Promise(() => {}); };
+  return true;
+}"""
+
+# A) 고/스톱 룰
+TEST_A = r"""async () => {
+  const out = { steps: [] };
+  const calls = [];
+  window.__goCalls = calls;
+  let answer = 'stop';
+  window.askGoStop = (total, goN, canGo) => { calls.push({ total, goN, canGo }); return Promise.resolve(answer); };
+
+  /* 5광(15점)을 내 먹은 패로 모은다 — 카드는 다른 구역에서 꺼내므로 50장 보존 */
+  const ids = ['m01-01', 'm03-01', 'm08-01', 'm11-01', 'm12-01'];
+  ids.forEach(id => { const c = __pull(id); if (c) S.captured.me.push(c); });
+  const total = MATGO.scoreDetail(S.captured.me).total;
+  out.total = total;
+  out.invBefore = VLOG.invariantsOf(S).ok;
+
+  /* (a) 고 1회 · 직전 고 점수 = 현재 점수 → 고도 스톱도 못 하고 턴 넘김 */
+  S.go.me = 1; S.scoreAtGo.me = total;
+  const c0 = calls.length;
+  await goStopCheck('me');
+  out.a = {
+    askCalls: calls.length - c0, over: !!S.over, result: !!S.result,
+    lastStep: VLOG_REC.status(),
+    lastAction: (() => { const rd = VLOG_REC.build().rounds.slice(-1)[0]; const s = rd && rd.steps[rd.steps.length - 1]; return s ? { phase: s.phase, action: s.action, inv: s.invariants.ok } : null; })()
+  };
+
+  /* (b) 직전 고 점수보다 높아지면 정상적으로 고를 부를 수 있다 */
+  S.scoreAtGo.me = total - 1;
+  answer = 'go';
+  const c1 = calls.length;
+  await goStopCheck('me');
+  out.b = { askCalls: calls.length - c1, goN: S.go.me, scoreAtGo: S.scoreAtGo.me, over: !!S.over };
+
+  /* (c) 다시 점수가 그대로면 또 막힌다 */
+  answer = 'go';
+  const c2 = calls.length;
+  await goStopCheck('me');
+  out.c = { askCalls: calls.length - c2, over: !!S.over };
+
+  /* (d) 점수가 직전 고보다 높으면 스톱이 정상 동작 */
+  S.scoreAtGo.me = 10;
+  answer = 'stop';
+  const c3 = calls.length;
+  await goStopCheck('me');
+  out.d = { askCalls: calls.length - c3, over: !!S.over, winner: S.winner, pts: S.result && S.result.pts, reason: S.result && S.result.reason };
+  out.invAfter = VLOG.invariantsOf(S).ok;
+  return out;
+}"""
+
+# B) 쪽 + 판쓸이
+TEST_B = r"""() => {
+  const craft = (oppPi) => {
+    __clearFloorAndPeok();
+    /* 모든 피 카드를 모아 상대(captured.ai)가 정확히 oppPi장만 들고 있게 맞춘다 */
+    const zones = () => [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(p => p.cards));
+    const pis = [];
+    zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'pi') pis.push(c); }));
+    /* 쌍피는 2장으로 세므로 상대에게서 모두 빼앗아 두고 피 카드로만 맞춘다 */
+    const doubles = [];
+    zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'double') doubles.push(c); }));
+    doubles.forEach(c => { const got = __pull(c.id); if (got) S.captured.me.push(got); });
+    pis.forEach(c => { const got = __pull(c.id); if (got) S.captured.me.push(got); });
+    let need = oppPi;
+    pis.forEach(c => { if (need <= 0) return; const got = __pull(c.id); if (got) { S.captured.ai.push(got); need--; } });
+    /* 모란 5월: 손패에 m05-03, 뒤집힐 패로 m05-01을 덱 맨 뒤에 */
+    const play = __pull('m05-03');
+    const flip = __pull('m05-01');
+    S.hands.me.push(play);
+    MATGO.sortHand(S.hands.me);
+    S.deck.push(flip);
+    S.turn = 'me'; S.pending = null; S.over = false; S.result = null;
+    S.played.me = 0; S.shakeN.me = 0;
+    return { play: play.id, flip: flip.id, piBefore: __piOf(S.captured.ai), meBefore: __piOf(S.captured.me), inv: VLOG.invariantsOf(S).ok };
+  };
+
+  const run = (oppPi) => {
+    const pre = craft(oppPi);
+    const events = [];
+    const st = MATGO.play(S, 'me', { type: 'card', id: 'm05-03' }, { autoPick: (c) => MATGO.aiBest(c, S, 'me') });
+    (st.events || []).forEach(e => {
+      if (e.k === 'steal') events.push({ from: e.from, to: e.to, tag: e.tag, card: e.card.id });
+      if (e.k === 'tag') events.push({ tag: e.tag });
+    });
+    return {
+      pre,
+      steals: events.filter(x => x.from),
+      tags: events.filter(x => x.tag).map(x => x.tag),
+      piAfterAi: __piOf(S.captured.ai),
+      piAfterMe: __piOf(S.captured.me),
+      inv: VLOG.invariantsOf(S).ok,
+      capturedMe: S.captured.me.filter(c => c.id === 'm05-01' || c.id === 'm05-03').map(c => c.id),
+      floor: S.floor.map(c => c.id)
+    };
+  };
+  return { two: run(3), one: run(1) };
+}"""
+
+# C) 뻑 생성 시 판쓸이 없음 / 뻑 먹기 시 판쓸이 붙음
+TEST_C = r"""() => {
+  const setPi = (n) => {
+    const zones = () => [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(p => p.cards));
+    const pis = [], doubles = [];
+    zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'pi') pis.push(c); if (c.kind === 'double') doubles.push(c); }));
+    doubles.forEach(c => { const g = __pull(c.id); if (g) S.captured.me.push(g); });
+    pis.forEach(c => { const g = __pull(c.id); if (g) S.captured.me.push(g); });
+    let need = n;
+    pis.forEach(c => { if (need <= 0) return; const g = __pull(c.id); if (g) { S.captured.ai.push(g); need--; } });
+  };
+  const reset = () => { __clearFloorAndPeok(); S.pending = null; S.over = false; S.result = null; S.turn = 'me'; S.played.me = 0; S.goBlocked = null; };
+  const tagsOf = (st) => st.events.filter(e => e.k === 'tag').map(e => e.tag);
+  const stealsOf = (st) => st.events.filter(e => e.k === 'steal').map(e => e.tag);
+
+  /* (1) 뻑 만들기: 바닥 1장 + 손패 1장 + 뒤집힌 1장 = 3장이 뻑 더미로 → 판쓸이 없어야 */
+  reset();
+  const f7 = __pull('m07-01'); S.floor.push(f7);
+  const h7 = __pull('m07-02'); S.hands.me.push(h7); MATGO.sortHand(S.hands.me);
+  const d7 = __pull('m07-03'); S.deck.push(d7);
+  const st1 = MATGO.play(S, 'me', { type: 'card', id: 'm07-02' }, { autoPick: (c) => MATGO.aiBest(c, S, 'me') });
+  const make = { tags: tagsOf(st1), steals: stealsOf(st1), peoks: S.peoks.length, peokCards: S.peoks.map(p => p.cards.length), floor: S.floor.length, inv: VLOG.invariantsOf(S).ok };
+
+  /* (2) 뻑 먹기: 뻑 더미의 4번째 장을 내면 더미를 먹고 피 1장(뻑 먹기)을 뺏는다.
+     판쓸이는 턴이 최종 종료될 때 판정하므로, 뒤집을 패가 남아 있으면 그 패가 바닥에 깔려
+     바닥이 비지 않는다 → 판쓸이 없음. 더미가 비어 뒤집을 패가 없으면 바닥이 비어 판쓸이까지 붙는다. */
+  const craftTake = () => {
+    reset();
+    setPi(3);
+    S.peoks = [{ month: 6, cards: [__pull('m06-01'), __pull('m06-02'), __pull('m06-03')], by: 'ai', turn: 1 }];
+    S.peokCount = { me: 0, ai: 1 };
+    const h6 = __pull('m06-04'); S.hands.me.push(h6); MATGO.sortHand(S.hands.me);
+    const dOther = __pull('m09-01'); S.deck.push(dOther);   /* 뒤집힐 패는 다른 달 */
+    return __piOf(S.captured.ai);
+  };
+  const runTake = (emptyDeck) => {
+    const piBefore = craftTake();
+    if (emptyDeck) S.hands.ai.push.apply(S.hands.ai, S.deck.splice(0));   /* 더미를 비운다 — 카드 50장은 그대로 */
+    const deckBefore = S.deck.length;
+    const st2 = MATGO.play(S, 'me', { type: 'card', id: 'm06-04' }, { autoPick: (c) => MATGO.aiBest(c, S, 'me') });
+    return {
+      tags: tagsOf(st2), steals: stealsOf(st2), piBefore: piBefore, piAfter: __piOf(S.captured.ai),
+      peoks: S.peoks.length, floor: S.floor.map(c => c.id), deckBefore: deckBefore,
+      cards: MATGO.totalCards(S), inv: VLOG.invariantsOf(S).ok
+    };
+  };
+  const take = runTake(false);
+  const takeNoDeck = runTake(true);
+
+  return { peokMake: make, peokTake: take, peokTakeNoDeck: takeNoDeck };
+}"""
+
+
+def main():
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=['--no-sandbox'])
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+        pg = ctx.new_page()
+        errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' else None)
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1', wait_until='load')
+        pg.wait_for_timeout(250)
+
+        # S를 만들기 위해 대국 시작 후 루프를 멈춘다
+        pg.evaluate(HELPERS)
+        pg.evaluate("() => { __freeze(); document.querySelector('#startBtn').click(); }")
+        pg.wait_for_timeout(700)
+        print('S ready:', pg.evaluate("() => !!S && S.hands.me.length > 0"))
+
+        print('== A) 고 후 점수 미증가 → 턴 넘김 ==')
+        a = pg.evaluate(TEST_A)
+        print(json.dumps(a, ensure_ascii=False, indent=1))
+        assert a['total'] >= 7 and a['invBefore'] and a['invAfter']
+        assert a['a']['askCalls'] == 0 and not a['a']['over'] and not a['a']['result'], a['a']
+        assert a['a']['lastAction']['action']['type'] == 'blocked', a['a']['lastAction']
+        assert a['a']['lastAction']['inv'], a['a']['lastAction']
+        assert a['b']['askCalls'] == 1 and a['b']['goN'] == 2 and a['b']['scoreAtGo'] == a['total'] and not a['b']['over'], a['b']
+        assert a['c']['askCalls'] == 0 and not a['c']['over'], a['c']
+        assert a['d']['askCalls'] == 1 and a['d']['over'] and a['d']['winner'] == 'me' and a['d']['pts'] > 0, a['d']
+        print('A OK')
+
+        print('== B) 쪽 + 판쓸이 ==')
+        bres = pg.evaluate(TEST_B)
+        print(json.dumps(bres, ensure_ascii=False, indent=1))
+        t = bres['two']
+        assert t['pre']['inv'] and t['inv'], t
+        assert '쪽' in t['tags'] and '판쓸이' in t['tags'], t
+        assert len([s for s in t['steals'] if s['tag'] == 'jok']) == 1, t
+        assert len([s for s in t['steals'] if s['tag'] == 'sweep']) == 1, t
+        assert t['piAfterAi'] == t['pre']['piBefore'] - 2, t
+        assert sorted(t['capturedMe']) == ['m05-01', 'm05-03'], t
+        o = bres['one']
+        assert len(o['steals']) == 1 and o['piAfterAi'] == 0, o   # 상대 피가 1장뿐이면 판쓸이로 더 뺏을 것이 없다
+        print('B OK (피 2장: 쪽 1 + 판쓸이 1)')
+
+        print('== C) 뻑 생성 / 뻑 먹기 ==')
+        c = pg.evaluate(TEST_C)
+        print(json.dumps(c, ensure_ascii=False, indent=1))
+        assert '판쓸이' not in c['peokMake']['tags'], c['peokMake']
+        assert c['peokMake']['peoks'] == 1 and c['peokMake']['inv'], c['peokMake']
+        # 더미가 남아 있으면 뒤집힌 패가 바닥에 깔려 판쓸이 없음(피는 뻑 먹기 1장만)
+        assert '뻑 먹기' in c['peokTake']['tags'] and '판쓸이' not in c['peokTake']['tags'], c['peokTake']
+        assert c['peokTake']['piAfter'] == c['peokTake']['piBefore'] - 1, c['peokTake']
+        assert c['peokTake']['floor'] and c['peokTake']['inv'], c['peokTake']
+        # 뒤집을 패가 없으면 바닥이 비어 판쓸이까지 붙음(피 2장)
+        assert '뻑 먹기' in c['peokTakeNoDeck']['tags'] and '판쓸이' in c['peokTakeNoDeck']['tags'], c['peokTakeNoDeck']
+        assert c['peokTakeNoDeck']['piAfter'] == c['peokTakeNoDeck']['piBefore'] - 2, c['peokTakeNoDeck']
+        assert c['peokTakeNoDeck']['cards'] == 50 and c['peokTakeNoDeck']['inv'], c['peokTakeNoDeck']
+        print('C OK (뻑 먹기 1 · 더미 비면 판쓸이까지 2)')
+
+        print('errors', errs)
+        print('==== RULES TEST', 'PASS' if not errs else 'FAIL')
+        b.close()
+        sys.exit(0 if not errs else 1)
+
+
+main()
