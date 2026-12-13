@@ -1,11 +1,16 @@
-/* 피클 맞고 — 전설의 타짜 형님 23종(20종 + 극한 보스 2종 + 5광 미끼) 전수 분기 검증
-   사용: node tests/tazza_presets.js [--quiet] [--only=ai-05] [--no-memo]
-     · aiFirst 10종 + playerFirst 10종 + 극한 보스 2종 + 5광 미끼 1종을 하나씩 놓고
+/* 피클 맞고 — 전설의 타짜 형님 43종(20종 + 극한 보스 2종 + 5광 미끼 + 20탄) 전수 분기 검증
+   사용: node tests/tazza_presets.js [--quiet] [--only=ai-05] [--only=tan-] [--no-memo]
+     · aiFirst 10종 + playerFirst 10종 + 극한 보스 2종 + 5광 미끼 1종 + 타짜의 10대 필승 탄 20종
+       (시즌1 tan-01~10 · 시즌2 tan-11~20)을 하나씩 놓고
        유저가 둘 수 있는 **모든 수**(패 내기·보너스·흔들기·폭탄/수류탄·바닥 선택·국진·고/스톱)를
        끝까지 탐색한다. 타짜는 프리셋 수순(aiPlan)대로 두고, 국면이 어긋나면 hard AI 판단을 쓴다.
      · 타짜는 이제 칼스톱하지 않고 수순이 부른 만큼 고를 밟는다(시나리오 고 사다리).
        그래서 '타짜 100% 승리'가 아니라 '엔진 무결성 + 시나리오 고 준수'를 검증하고 승률은 함께 출력한다.
        (보스 2종은 고 사다리까지 밟는 설계상 유저가 끊는 라인이 있을 수 있다 — 수치로 보고)
+     · 20탄은 각본을 접지 않고(lockScript) 원본 aiGoPolicy(goCall:'peak')로 끝까지 밟은 뒤의
+       전수 DFS 실측치를 각 프리셋의 engineProof 에 기록해 두었다 — 이 파일은 그 수치를 그대로
+       재현하는지 대조한다(리프 수·유저 승·무·유저 최고점). 유저 승 0 인 탄만 '필승'이다.
+     · 20탄 전체는 무거우므로 300초 제한 안에서 --only= 로 나눠 돌린다(예: --only=tan-0 / --only=tan-1).
      · 같은 국면은 한 번만 계산한다(상태 메모) — 순서만 다른 같은 판을 다시 풀지 않는다.
      · 매 단계 50장 보존 불변식(보너스 쌍피 포함)을 함께 확인한다.
      · 쇼케이스(868,352점)는 36단계 로그를 엔진으로 그대로 재생해 점수·불변식을 검증하고,
@@ -276,8 +281,9 @@ function afterUserAction(S, st, ctx, depth, ended) {
 /* ---------------- ① 프리셋 데이터 무결성 ---------------- */
 (function () {
   const all = TAZZA.every();
-  ok('프리셋 20종(aiFirst 10 · playerFirst 10) + 극한 보스 2종 + 5광 미끼 1종', TAZZA.aiFirst.length === 10 && TAZZA.playerFirst.length === 10 && TAZZA.extreme.length === 2 && !!TAZZA.bait,
-    TAZZA.aiFirst.length + '+' + TAZZA.playerFirst.length + '+' + TAZZA.extreme.length + '+bait');
+  ok('프리셋 20종(aiFirst 10 · playerFirst 10) + 극한 보스 2종 + 5광 미끼 1종 + 20탄 20종', TAZZA.aiFirst.length === 10 && TAZZA.playerFirst.length === 10 && TAZZA.extreme.length === 2 && !!TAZZA.bait &&
+    TAZZA.tans.length === 20 && TAZZA.tansOf('player').length === 15 && TAZZA.tansOf('ai').length === 5 && TAZZA.every().length === 43,
+    TAZZA.aiFirst.length + '+' + TAZZA.playerFirst.length + '+' + TAZZA.extreme.length + '+bait+' + TAZZA.tans.length + '=' + TAZZA.every().length);
   const deckIds = MATGO.buildDeck(true).map(c => c.id);
   const bad = [];
   all.forEach(P => {
@@ -288,10 +294,20 @@ function afterUserAction(S, st, ctx, depth, ended) {
     if (deckIds.some(id => !uniq.has(id))) bad.push(P.id + ':missing');
     const tail = P.deck.slice(-(P.drawOrder || []).length).reverse();
     if ((P.drawOrder || []).length && tail.join(',') !== P.drawOrder.join(',')) bad.push(P.id + ':order');
-    if (P.variant !== 'extreme' && P.variant !== 'bait' && P.first !== (P.variant === 'aiFirst' ? 'ai' : 'player')) bad.push(P.id + ':first');
+    if (P.variant !== 'extreme' && P.variant !== 'bait' && P.variant !== 'tan' && P.first !== (P.variant === 'aiFirst' ? 'ai' : 'player')) bad.push(P.id + ':first');
     if (!P.aiPlan || !P.aiPlan.length) bad.push(P.id + ':plan');
+    if (P.variant === 'tan') {
+      if (P.first !== 'player' && P.first !== 'ai') bad.push(P.id + ':tanfirst');
+      if (!P.lockScript || P.goCall !== 'peak') bad.push(P.id + ':tanscript');
+      if (!P.tanName || !P.tier || !P.narrative || !P.tauntLines) bad.push(P.id + ':tantext');
+      if (!P.sourceProof || !P.engineProof) bad.push(P.id + ':proof');
+      const e = P.engineProof || {};
+      const want = (e.userWin === 0 && e.draw === 0) ? '필승' : '반격 라인';
+      if (e.verdict !== want) bad.push(P.id + ':verdict');
+      if (!(e.leaves > 0) || e.aiWin + e.userWin + e.draw !== e.leaves) bad.push(P.id + ':leaves');
+    }
   });
-  ok('프리셋 23종: 50장 불변식 · 구역 크기 · 드로우 순서 · 선공 일치', bad.length === 0, bad.slice(0, 8).join(' '));
+  ok('프리셋 43종: 50장 불변식 · 구역 크기 · 드로우 순서 · 선공 일치 · 20탄 각본/증빙', bad.length === 0, bad.slice(0, 8).join(' '));
   const S = MATGO.createGame({ preset: TAZZA.aiFirst[0] });
   ok('createGame(preset): 바닥 8 · 손패 10+10 · 더미 22', S.floor.length === 8 && S.hands.me.length === 10 && S.hands.ai.length === 10 && S.deck.length === 22,
     [S.floor.length, S.hands.me.length, S.hands.ai.length, S.deck.length].join('/'));
@@ -326,6 +342,32 @@ function afterUserAction(S, st, ctx, depth, ended) {
   const btS = MATGO.createGame({ preset: bt });
   ok('5광 미끼: 대국 생성 · 바닥 8 · 뻑 0 · 50장', btS.floor.length === 8 && btS.peoks.length === 0 && cardCount(btS) === 50,
     [btS.floor.length, btS.peoks.length, cardCount(btS)].join('/'));
+  /* 20탄 — 우리 engine.js 로 대국을 깔아 초기 상태를 확인한다(초기 바닥 뻑 0개) */
+  const tanBad = [];
+  TAZZA.tans.forEach(P => {
+    const St = MATGO.createGame({ preset: P });
+    if (St.floor.length !== 8 || St.hands.me.length !== 10 || St.hands.ai.length !== 10 || St.deck.length !== 22) tanBad.push(P.id + ':zones');
+    if (St.peoks.length !== 0) tanBad.push(P.id + ':peok' + St.peoks.length);
+    if (cardCount(St) !== 50) tanBad.push(P.id + ':cards');
+    if (St.deck[St.deck.length - 1].id !== P.drawOrder[0]) tanBad.push(P.id + ':flip');
+    const want = P.first === 'player' ? 'me' : 'ai';
+    if (St.first !== want || St.turn !== want) tanBad.push(P.id + ':turn');
+    if (!St.presetPlan || St.presetPlan.length !== P.aiPlan.length) tanBad.push(P.id + ':plan');
+    if (St.presetPlan[St.presetPlan.length - 1].is_final !== true) tanBad.push(P.id + ':final');
+    if (St.presetGukjin !== (P.gukjin === 'double' ? 'double' : 'yeol')) tanBad.push(P.id + ':gukjin');
+  });
+  ok('20탄: 초기 바닥 뻑 0개 · 8/10/10/22 · 50장 · 첫 뒤집기 = drawOrder[0] · 선공·국진 모드', tanBad.length === 0, tanBad.slice(0, 8).join(' '));
+  const proven = TAZZA.tansProven();
+  ok('20탄: 전수 DFS 실측 판정 — 유저 승 0 필승 3종(tan-05·09·17) · 반격 17종', proven.length === 3 &&
+    proven.map(x => x.id).sort().join(',') === 'tan-05-godori-unrequited,tan-09-shake-bluff-real,tan-17-quiet-storm-comeback' &&
+    TAZZA.tans.every(P => /필승|반격 라인/.test(P.engineProof.verdict)) &&
+    TAZZA.tans.every(P => P.engineProof.method === 'scriptlocked_exhaustive_dfs'),
+    proven.map(x => x.id).join(',') + ' / ' + TAZZA.tans.map(P => P.engineProof.userWin).join(','));
+  ok('20탄: 원본 sourceProof 보존 · 시즌1 10종 + 시즌2 10종 · 제N탄 번호', TAZZA.tans.filter(P => P.season === 's1').length === 10 &&
+    TAZZA.tans.filter(P => P.season === 's2').length === 10 &&
+    TAZZA.tans.every(P => P.sourceProof && P.sourceProof.method === 'exhaustive_state_space_dfs') &&
+    TAZZA.tans.map(P => P.no).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20',
+    TAZZA.tans.map(P => P.no + ':' + P.season).join(' '));
   ok('868,352점 쇼케이스 — 36단계 · 16,384배 · 기본 44점 · 9고', TAZZA.showcase.pts === 868352 && TAZZA.showcase.result.totalMultiplier === 16384 && TAZZA.showcase.steps.length === 36 &&
     TAZZA.showcase.result.base === 44 && TAZZA.showcase.result.goN === 9 && TAZZA.showcase.result.mults.length === 7,
     TAZZA.showcase.pts + ' · ×' + TAZZA.showcase.result.totalMultiplier + ' · ' + TAZZA.showcase.steps.length + '단계 · 기본 ' + TAZZA.showcase.result.base);
@@ -341,8 +383,9 @@ function afterUserAction(S, st, ctx, depth, ended) {
     })(),
     'floor=' + (scSetup.floor || []).length);
   ok('레퍼토리에 극한 보스·5광 미끼는 넣지 않는다', TAZZA.REPERTOIRE.every(n => n >= 1 && n <= 10) && !TAZZA.REPERTOIRE.some(n => String(n).indexOf('boss') === 0), JSON.stringify(TAZZA.REPERTOIRE));
-  ok('대국하기 무작위 풀 = 23종(5광 미끼 포함 · 쇼케이스 제외)', TAZZA.every().length === 23 && TAZZA.every().indexOf(TAZZA.bait) >= 0 &&
-    TAZZA.randomPreset(() => 0) === TAZZA.every()[0] && TAZZA.randomPreset(() => 0.999) === TAZZA.every()[22],
+  ok('대국하기 무작위 풀 = 43종(5광 미끼·20탄 포함 · 쇼케이스 제외)', TAZZA.every().length === 43 && TAZZA.every().indexOf(TAZZA.bait) >= 0 &&
+    TAZZA.every().indexOf(TAZZA.tans[0]) >= 0 && TAZZA.every().indexOf(TAZZA.tans[19]) >= 0 &&
+    TAZZA.randomPreset(() => 0) === TAZZA.every()[0] && TAZZA.randomPreset(() => 0.999) === TAZZA.every()[42],
     TAZZA.every().length + ' · ' + TAZZA.randomPreset(() => 0.5).id);
 })();
 
@@ -362,9 +405,15 @@ for (const P of list) {
   const clean = stats.stuck === 0 && stats.rejected === 0 && stats.invariantFail === 0 && stats.paths > 0;
   const bossOk = !P.goGrow || stats.maxAiGo >= 4;                       /* 보스 — 4~7고 사다리 */
   const baitOk = P.variant !== 'bait' || (stats.maxAiGo >= 1 && stats.aiWin > 0 && stats.userWin > 0);
-  const winOk = goScenario ? (stats.aiWin > 0) : (stats.aiWin === stats.paths);
-  const pass = clean && bossOk && baitOk && winOk;
-  ok('전수: ' + P.id + (goScenario ? ' — 고 사다리 시나리오 · 엔진 무결성' : ' — 타짜 100% 승리(유저는 7점 미만)'),
+  /* 20탄 — 각본 고정·원본 고 정책으로 돌린 실측 engineProof 를 그대로 재현하는지 대조(회귀) */
+  const e = P.engineProof || {};
+  const isTan = P.variant === 'tan';
+  const tanOk = !isTan || (stats.paths === e.leaves && stats.userWin === e.userWin && stats.draw === e.draw &&
+    stats.minPts === e.aiFinalPtsRange[0] && stats.maxPts === e.aiFinalPtsRange[1] && stats.maxAiGo === e.aiGoRange[1]);
+  const winOk = isTan ? (e.userWin > 0 || stats.aiWin === stats.paths) : (goScenario ? (stats.aiWin > 0) : (stats.aiWin === stats.paths));
+  const pass = clean && bossOk && baitOk && winOk && tanOk;
+  ok('전수: ' + P.id + (isTan ? ' — 20탄 실측 engineProof 재현' + (e.userWin === 0 ? ' · 유저 승 0(필승)' : ' · 반격 ' + e.userWin + '경로')
+    : (goScenario ? ' — 고 사다리 시나리오 · 엔진 무결성' : ' — 타짜 100% 승리(유저는 7점 미만)')),
     pass,
     'paths=' + stats.paths + ' aiWin=' + stats.aiWin + ' userWin=' + stats.userWin + ' draw=' + stats.draw + ' stuck=' + stats.stuck +
     ' userMax=' + stats.maxUserScore + '(pi' + stats.maxUserPi + ') pts=' + (stats.minPts === stats.maxPts ? stats.minPts : stats.minPts + '~' + stats.maxPts) +
@@ -375,6 +424,8 @@ if (!QUIET) process.stdout.write('\n');
 
 /* 시나리오 고 집계 — 수순이 call_go 를 부른 프리셋들이 실제로 고를 밟는가 */
 (function goAggregate() {
+  /* --only= 샤딩 실행에서는 부분집합만 돌므로 집계 검사는 건너뛴다(전체 실행에서만 판정) */
+  if (ONLY) { if (!QUIET) console.log('(--only=' + ONLY + ' 샤딩 — 집계 검사 생략)'); return; }
   const withGo = rows.filter(r => (r.P.aiPlan || []).some(s => s.call_go));
   const reached = withGo.filter(r => r.stats.maxAiGo >= 1);
   ok('시나리오 고 집계: call_go 프리셋 ' + withGo.length + '종 중 ' + reached.length + '종이 실제로 고를 밟았다(무작위 ' + rows.filter(r => !r.P.goGrow).length + '종)',
@@ -386,7 +437,7 @@ if (!QUIET) process.stdout.write('\n');
 })();
 
 if (!QUIET) {
-  console.log('\n== 타짜 프리셋 20종 + 극한 보스 2종 전수 분기 ==');
+  console.log('\n== 타짜 프리셋 43종(20종 + 보스 2 + 미끼 + 20탄) 전수 분기 ==');
   rows.forEach(({ P, stats }) => {
     console.log(' ' + P.id.padEnd(44) + ' paths=' + String(stats.paths).padStart(8) +
       ' aiWin=' + String(stats.aiWin).padStart(8) + ' userWin=' + stats.userWin + ' draw=' + stats.draw +

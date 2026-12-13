@@ -11,7 +11,7 @@
    A) 처음에는 W 배지가 없다 — localStorage 기록 없음 · 모달 어느 탭에도 .s-w 없음
    B) 5광 미끼(bait-gobak-5gwang-trap)를 실제 화면으로 끝까지 둬 스톱 승리하면
       그 행에 금빛 'W' 배지가 붙고 localStorage(pickle_matgo_tazza_wins_v1)에 1승·최고점이 남는다
-      · 상단에 '정복 1/23' 요약 칩
+      · 상단에 '정복 1/43' 요약 칩
    C) '타짜 선공' 탭의 프리셋(ai-01-5gwang-blitz)을 이기면 그 탭 목록의 해당 행에도 W 배지
       (실제 플레이로는 이길 수 없는 세트라, 기존 ui_go_stamp_test의 __craft 관례대로
        먹은 패를 채운 뒤 앱의 정산 함수 finishRound('me','stop')로 승리를 만든다 — 배지 기록 경로는 실제 승리와 같다)
@@ -177,7 +177,7 @@ def main():
         open_tazza(pg, 'player')
         a1 = pg.evaluate(SHEET)
         print('  rows', len(a1['rows']), 'tabs', a1['tabs'], 'conq', repr(a1['conq']), 'ls', a1['ls'])
-        assert len(a1['rows']) == 12, len(a1['rows'])            # 10단계 + 극한 보스 + 미끼
+        assert len(a1['rows']) == 27, len(a1['rows'])            # 10단계 + 극한 보스 + 미끼 + 20탄 15(유저 선공)
         assert a1['ls'] is None and a1['conq'] == '', a1
         assert w_ids(a1) == [], w_ids(a1)
         assert not any(r['won'] for r in a1['rows']), 'no won rows yet'
@@ -222,7 +222,7 @@ def main():
         assert bait['wText'] == 'W', bait                         # 금빛 W — 그 판에 이겼다는 표시
         assert '1승' in bait['wTip'] and '최고' in bait['wTip'], bait
         assert w_ids(b1) == [BAIT], w_ids(b1)
-        assert b1['conq'].endswith('정복 1/23'), b1['conq']
+        assert b1['conq'].endswith('정복 1/43'), b1['conq']
         assert json.loads(b1['ls'])[BAIT]['wins'] == 1, b1['ls']
         layout_ok(b1, 'player-after-bait')
 
@@ -248,7 +248,7 @@ def main():
         assert ai1['w'] and ai1['wText'] == 'W', ai1
         assert ai1['wTip'] == '이 타짜를 이겼습니다 · 1승 · 최고 ' + str(cw['result']['pts']) + '점', ai1['wTip']
         assert w_ids(c1) == sorted([BAIT, AI_01]), w_ids(c1)
-        assert c1['conq'].endswith('정복 2/23'), c1['conq']
+        assert c1['conq'].endswith('정복 2/43'), c1['conq']
         layout_ok(c1, 'ai-after-win')
         if SHOT:
             pg.wait_for_timeout(150)
@@ -258,7 +258,7 @@ def main():
         open_tazza(pg, 'player')
         c2 = pg.evaluate(SHEET)
         assert w_ids(c2) == [BAIT], w_ids(c2)
-        assert c2['conq'].endswith('정복 2/23'), c2['conq']
+        assert c2['conq'].endswith('정복 2/43'), c2['conq']
         layout_ok(c2, 'player-after-aiwin')
 
         print('== D) F5 새로고침 후에도 남는다 ==')
@@ -268,7 +268,7 @@ def main():
         d1 = pg.evaluate(SHEET)
         print('  after F5 conq', repr(d1['conq']), 'w', w_ids(d1), 'ls', d1['ls'])
         assert w_ids(d1) == sorted([BAIT, AI_01]), w_ids(d1)
-        assert d1['conq'].endswith('정복 2/23'), d1['conq']
+        assert d1['conq'].endswith('정복 2/43'), d1['conq']
         assert json.loads(d1['ls'])[AI_01]['wins'] == 1, d1['ls']
         layout_ok(d1, 'reload-ai')
 
@@ -288,7 +288,7 @@ def main():
             e1 = p2.evaluate(SHEET)
             print(f'  {w}x{h} conq', repr(e1['conq']), 'w', w_ids(e1), 'scroll', e1['scroll'])
             assert w_ids(e1) == sorted([BAIT, AI_01]), (w, w_ids(e1))
-            assert e1['conq'].endswith('정복 2/23'), e1['conq']
+            assert e1['conq'].endswith('정복 2/43'), e1['conq']
             assert all(r['wText'] == 'W' for r in e1['rows'] if r['w']), e1['rows']
             layout_ok(e1, f'{w}x{h}')
             c.close()

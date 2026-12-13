@@ -634,17 +634,17 @@ def main():
         hold_default = pg.evaluate("() => HOLD_MS")
         print('hold default', hold_default)
         assert hold_default == 5000, hold_default
-        print('H OK (5초 롱프레스 해금 · 단계 10종 + 극한 보스 + 5광 미끼 + 쇼케이스 36단계/뻑 2묶음)')
+        print('H OK (5초 롱프레스 해금 · 단계 10종 + 20탄 + 극한 보스 + 5광 미끼 + 쇼케이스 36단계/뻑 2묶음)')
 
         print('== I) 대국하기(무작위 타짜) · 한 판 더가 타짜 모드를 유지 ==')
         pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1&hold=500', wait_until='load')
         pg.wait_for_timeout(220)
         i0 = pg.evaluate(TEST_I_STAGES)
         print('stages', json.dumps(i0, ensure_ascii=False))
-        assert i0['dae'] and i0['pool'] == 23 and i0['rows'] == 12, i0
+        assert i0['dae'] and i0['pool'] == 43 and i0['rows'] == 27, i0   # 10단계 + 보스 + 미끼 + 20탄 15(유저 선공)
         assert i0['bait'] and i0['baitTag'] == '미끼' and i0['note'], i0
         assert '5광 미끼' in i0['noteTxt'] and '고박' in i0['noteTxt'] and '×8' in i0['noteTxt'] and '480' not in i0['noteTxt'], i0['noteTxt']
-        assert i0['sheet']['sh'] <= i0['sheet']['ch'] + 2, i0['sheet']
+        assert i0['sheet']['ch'] <= 844 and i0['sheet']['sh'] >= i0['sheet']['ch'], i0['sheet']   # 모달은 뷰포트 안에서 세로 스크롤
         i1 = pg.evaluate(TEST_I_RANDOM)
         print('random', json.dumps(i1, ensure_ascii=False))
         assert i1['picked'] == 12 and i1['distinct'] >= 3, i1
@@ -659,7 +659,7 @@ def main():
         i4 = pg.evaluate(TEST_I_HOME_RESET)
         print('home reset', json.dumps(i4, ensure_ascii=False))
         assert i4['session'] is None and not i4['preset'], i4
-        print('I OK (대국하기 23종 무작위 · 한 판 더 타짜 유지 · 로비로 나가면 해제)')
+        print('I OK (대국하기 43종 무작위 · 한 판 더 타짜 유지 · 로비로 나가면 해제)')
 
         print('== J) 타짜 AI가 시나리오 고를 밟는다(조기 스톱 금지) ==')
         for target, mode in (('ai-05-double-bonus-5gwang-1go', 'stop'), ('bait-gobak-5gwang-trap', 'go')):

@@ -1,8 +1,11 @@
 /* =====================================================================
-   피클 맞고 — 전설의 타짜 형님 20종 + 극한 보스 2종 + 5광 미끼 + 868,352점 쇼케이스
+   피클 맞고 — 전설의 타짜 형님 20종 + 극한 보스 2종 + 5광 미끼 + 20탄 + 868,352점 쇼케이스
      · 타짜 선공 10종(aiFirst) + 유저 선공 10종(playerFirst) = 20종
      · extreme: 초장기 난공불락 보스 2종(7고·6고) — v2 전수 상태공간 DP 증명(24,241 / 20,051 상태)
      · bait: 5광 미끼 · 고박 대역전 — 유저가 7점에서 스톱하면 승리, 1고를 누르면 고박 파산
+     · tans: 타짜의 10대 필승 탄 20종(시즌1 tan-01~10 · 시즌2 tan-11~20) — 각본 유지(lockScript) +
+       원본 aiGoPolicy(goCall:'peak')로 타짜가 각본을 끝까지 밟는다. 원본 JSON 의 sourceProof 와
+       우리 engine.js 전수 DFS 실측 engineProof 를 함께 저장한다(실측상 유저 승 0 = verdict '필승').
      · 각 항목은 50장(보너스 쌍피 포함)을 그대로 깔아 둔 패 — 무작위 배분 없음
        floor 8장 · 손패 10+10장 · 더미 22장, drawOrder 순서대로 deck.pop()
        (바닥에 한 달 세 장이면 엔진이 초기 뻑 더미로 옮긴다 — 쇼케이스는 9·10월 3장 묶음 뻑 2개)
@@ -4453,7 +4456,3431 @@
    },
    "deck": 22
   }
- }
+ },
+ "tans":  [
+  {
+   "no": 1,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-01-five-point-curse",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "5점의 저주 (고도리 감질맛)",
+   "tanName": "제1탄 · 5점의 저주 (고도리 감질맛)",
+   "tier": "고도리 5점 먹여주고 딱 2점 모자라게 묶어두는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m01-01",
+    "m03-01",
+    "m11-01",
+    "m12-01",
+    "m09-02"
+   ],
+   "handAi": [
+    "bonus1",
+    "m01-03",
+    "m11-02",
+    "m12-04",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "m06-01",
+    "m07-01",
+    "m01-02"
+   ],
+   "handPlayer": [
+    "m02-02",
+    "m02-03",
+    "m04-02",
+    "m04-03",
+    "m08-01",
+    "m08-03",
+    "m05-02",
+    "m05-03",
+    "m10-02",
+    "m10-03"
+   ],
+   "deck": [
+    "bonus2",
+    "m01-04",
+    "m03-02",
+    "m05-01",
+    "m06-02",
+    "m07-02",
+    "m07-04",
+    "m08-04",
+    "m10-01",
+    "m11-03",
+    "m11-04",
+    "m12-02",
+    "m12-03",
+    "m07-03",
+    "m04-04",
+    "m06-04",
+    "m02-04",
+    "m06-03",
+    "m10-04",
+    "m03-04",
+    "m03-03",
+    "m05-04"
+   ],
+   "drawOrder": [
+    "m05-04",
+    "m03-03",
+    "m03-04",
+    "m10-04",
+    "m06-03",
+    "m02-04",
+    "m06-04",
+    "m04-04",
+    "m07-03"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1"
+     ],
+     "type": "card",
+     "id": "m01-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m12-04"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저에게 선공과 바닥의 꾀꼬리(2열)·두견새(4열)·기러기(8열)를 통 크게 내어줍니다. 유저가 3턴 만에 고도리(5점)를 찍으며 승리를 확신하지만, 띠는 단이 안 맞고 피는 아무리 긁어도 9장을 넘지 못해 정확히 5점에서 발이 묶입니다. 그 사이 형님이 4광+국진폭탄으로 4턴에 깔끔하게 판을 접습니다.",
+   "tauntLines": {
+    "start": "아우야, 선공도 주고 새(고도리) 세 마리도 바닥에 깔아놨다. 편하게 쳐봐.",
+    "mid": "오~ 고도리 5점 좋네! 근데 나머지 2점은 어디서 날라나?",
+    "end": "아이고 아깝네~ 5점에서 시계가 멈췄구먼. 형님이 가져간다!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 5040,
+    "uniqueStates": 572,
+    "aiWin": 5032,
+    "userWin": 8,
+    "draw": 0,
+    "playerPeakScore": 5,
+    "playerPeakPi": 9,
+    "aiBaseRange": [
+     7,
+     11
+    ],
+    "aiFinalPtsRange": [
+     28,
+     88
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 1445,
+    "uniqueVisitedStates": 2256,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 5,
+    "playerExactMaxPeakPi": 9,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     8,
+     10
+    ],
+    "aiExactFinalPtsRange": [
+     18,
+     80
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1800,
+     8000
+    ]
+   }
+  },
+  {
+   "no": 2,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-02-six-point-wall",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "6점의 벽 (3광·홍단 문턱)",
+   "tanName": "제2탄 · 6점의 벽 (3광·홍단 문턱)",
+   "tier": "3광+홍단 6점까지 열어두고 딱 1점 문턱에서 막아버리는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-02",
+    "m02-02",
+    "m03-02",
+    "m08-02",
+    "m06-02",
+    "m09-02",
+    "m10-02",
+    "m11-01"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m06-03",
+    "m10-03",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "m11-02",
+    "m12-04",
+    "m07-02"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m01-03",
+    "m02-01",
+    "m02-03",
+    "m03-01",
+    "m03-03",
+    "m08-01",
+    "m08-03",
+    "m05-01",
+    "m05-02"
+   ],
+   "deck": [
+    "m01-04",
+    "m04-01",
+    "m04-04",
+    "m05-04",
+    "m06-01",
+    "m06-04",
+    "m07-01",
+    "m07-04",
+    "m10-01",
+    "m11-03",
+    "m11-04",
+    "m12-03",
+    "m04-03",
+    "m08-04",
+    "m07-03",
+    "m03-04",
+    "m12-02",
+    "m02-04",
+    "m10-04",
+    "m12-01",
+    "m04-02",
+    "m05-03"
+   ],
+   "drawOrder": [
+    "m05-03",
+    "m04-02",
+    "m12-01",
+    "m10-04",
+    "m02-04",
+    "m12-02",
+    "m03-04",
+    "m07-03",
+    "m08-04",
+    "m04-03"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m12-04"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저에게 1광·3광·8광과 홍단(1·2·3띠)을 모두 쥐여주어 3턴 만에 정확히 6점(3광+홍단)까지 시원하게 올라가게 만듭니다. 단 1점만 더 나면 스톱이지만 띠도 4장, 열끗도 3장, 피도 9장 미만에서 딱 멈춰버리고, 그 틈에 형님이 청단+국진폭탄+보너스피로 4턴 역전승을 거둡니다.",
+   "tauntLines": {
+    "start": "광도 3장, 홍단도 눈앞에 다 깔아뒀다. 7점만 채워봐라.",
+    "mid": "와~ 3광에 홍단 벌써 6점이네! 딱 1점만 더 나면 되겠는데?",
+    "end": "그 1점이 천 리 길이지 아우야~ 청단에 쌍피 받아라!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 8670,
+    "uniqueStates": 987,
+    "aiWin": 6082,
+    "userWin": 2588,
+    "draw": 0,
+    "playerPeakScore": 11,
+    "playerPeakPi": 15,
+    "aiBaseRange": [
+     7,
+     10
+    ],
+    "aiFinalPtsRange": [
+     14,
+     40
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 1637,
+    "uniqueVisitedStates": 2524,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 6,
+    "playerExactMaxPeakPi": 7,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     7,
+     9
+    ],
+    "aiExactFinalPtsRange": [
+     16,
+     36
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1600,
+     3600
+    ]
+   }
+  },
+  {
+   "no": 3,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-03-pi-pickpocket",
+   "first": "player",
+   "turns": 5,
+   "gukjin": "double",
+   "title": "피 도둑 형님 (희망고문 탄)",
+   "tanName": "제3탄 · 피 도둑 형님 (희망고문 탄)",
+   "tier": "고도리 5점+피 10장(6점) 턱밑에서 폭탄·쪽으로 피를 3번 빼가는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m05-03",
+    "m01-01",
+    "m03-01",
+    "m11-01",
+    "m09-01"
+   ],
+   "handAi": [
+    "m01-02",
+    "m01-03",
+    "m01-04",
+    "m11-02",
+    "m11-03",
+    "m11-04",
+    "m03-03",
+    "m09-03",
+    "m12-04",
+    "m07-03"
+   ],
+   "handPlayer": [
+    "m02-03",
+    "m02-04",
+    "m04-03",
+    "m04-04",
+    "m08-03",
+    "m08-04",
+    "m05-04",
+    "m05-02",
+    "m06-03",
+    "m06-04"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m03-02",
+    "m03-04",
+    "m07-01",
+    "m08-01",
+    "m09-02",
+    "m10-01",
+    "m10-03",
+    "m10-04",
+    "m12-02",
+    "m12-03",
+    "m12-01",
+    "m05-01",
+    "m07-04",
+    "m06-01",
+    "m10-02",
+    "m04-02",
+    "m07-02",
+    "m02-02",
+    "m09-04",
+    "m06-02"
+   ],
+   "drawOrder": [
+    "m06-02",
+    "m09-04",
+    "m02-02",
+    "m07-02",
+    "m04-02",
+    "m10-02",
+    "m06-01",
+    "m07-04",
+    "m05-01",
+    "m12-01"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "card",
+     "id": "m03-03"
+    },
+    {
+     "turn": 2,
+     "type": "bomb",
+     "month": 1,
+     "ids": [
+      "m01-02",
+      "m01-03",
+      "m01-04"
+     ]
+    },
+    {
+     "turn": 3,
+     "type": "bomb",
+     "month": 11,
+     "ids": [
+      "m11-02",
+      "m11-03",
+      "m11-04"
+     ]
+    },
+    {
+     "turn": 4,
+     "type": "pass"
+    },
+    {
+     "turn": 5,
+     "type": "card",
+     "id": "m12-04",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 선공으로 2·4·8월 고도리(5점)와 단피를 모아 10피(6점) 문턱까지 치고 올라갑니다. 피 1장만 더 먹으면 7점 스톱인 순간마다 형님이 1월 폭탄(피 강탈 #1) → 11월 폭탄(피 강탈 #2) → 12월 쪽(피 강탈 #3)으로 유저의 피를 3번 연속 쏙쏙 빼가며 6점에서 주저앉히고 5턴에 스톱합니다.",
+   "tauntLines": {
+    "start": "피 좀 넉넉하게 모아둬라 아우야, 형님이 필요할 때 한 장씩 빌려 쓸게.",
+    "mid": "어허~ 6점에서 1피만 더 먹으면 나려고? 폭탄 한 방에 피 이리 내놔~",
+    "end": "피가 자꾸 빠져나가니 감질나지? 4광에 15피, 형님이 깔끔하게 먹는다!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 10315240,
+    "uniqueStates": 379477,
+    "aiWin": 2238816,
+    "userWin": 7752904,
+    "draw": 323520,
+    "playerPeakScore": 16,
+    "playerPeakPi": 16,
+    "aiBaseRange": [
+     7,
+     12
+    ],
+    "aiFinalPtsRange": [
+     56,
+     240
+    ],
+    "aiGoRange": [
+     0,
+     3
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 1842,
+    "uniqueVisitedStates": 3168,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 6,
+    "playerExactMaxPeakPi": 7,
+    "aiMaxSteals": 3,
+    "aiExactGoRange": [
+     0,
+     1
+    ],
+    "aiExactBaseRange": [
+     8,
+     11
+    ],
+    "aiExactFinalPtsRange": [
+     72,
+     192
+    ],
+    "aiExactAmountRangeAtStake100": [
+     7200,
+     19200
+    ]
+   }
+  },
+  {
+   "no": 4,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-04-two-gwang-mirage",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "쌍광의 신기루",
+   "tanName": "제4탄 · 쌍광의 신기루",
+   "tier": "1광·3광에 홍단까지 먹여놓고 나머지 광을 싹 채가는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-02",
+    "m02-02",
+    "m03-02",
+    "m08-01",
+    "m11-01",
+    "m12-01",
+    "m06-02",
+    "m09-02"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m08-03",
+    "m11-02",
+    "m12-04",
+    "m06-03",
+    "m10-02",
+    "m09-01",
+    "m09-03",
+    "m09-04"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m01-03",
+    "m02-01",
+    "m02-03",
+    "m03-01",
+    "m03-03",
+    "m04-01",
+    "m04-03",
+    "m05-01",
+    "m05-03"
+   ],
+   "deck": [
+    "m01-04",
+    "m04-02",
+    "m05-02",
+    "m06-01",
+    "m07-01",
+    "m07-02",
+    "m08-02",
+    "m08-04",
+    "m10-01",
+    "m11-04",
+    "m12-02",
+    "m12-03",
+    "m07-04",
+    "m03-04",
+    "m10-04",
+    "m02-04",
+    "m06-04",
+    "m05-04",
+    "m11-03",
+    "m07-03",
+    "m10-03",
+    "m04-04"
+   ],
+   "drawOrder": [
+    "m04-04",
+    "m10-03",
+    "m07-03",
+    "m11-03",
+    "m05-04",
+    "m06-04",
+    "m02-04",
+    "m10-04",
+    "m03-04",
+    "m07-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m08-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m12-04"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m10-02"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저 손패에 1광·3광이 떡하니 들어와 있고 바닥에도 짝이 맞아 2턴 만에 2광+홍단(3점)을 완성합니다. 바닥의 8광·11광 중 하나만 먹으면 바로 3광+홍단 6점 각이지만, 형님이 8·11·12광을 족족 채가 비삼광+청단+국진폭탄으로 4턴에 깔끔하게 눌러버립니다.",
+   "tauntLines": {
+    "start": "아우 패에 1광, 3광 들어왔지? 바닥에 8광·11광도 보이네, 노려봐~",
+    "mid": "어이쿠, 8광이랑 11광은 형님이 먼저 찜했어. 2광은 점수가 안 나지?",
+    "end": "쌍광 들고 구경만 하니 속 타지? 비삼광에 청단 폭탄, 형님이 이겼다!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 5040,
+    "uniqueStates": 584,
+    "aiWin": 5032,
+    "userWin": 8,
+    "draw": 0,
+    "playerPeakScore": 3,
+    "playerPeakPi": 8,
+    "aiBaseRange": [
+     9,
+     14
+    ],
+    "aiFinalPtsRange": [
+     36,
+     112
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 1926,
+    "uniqueVisitedStates": 2737,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 3,
+    "playerExactMaxPeakPi": 8,
+    "aiMaxSteals": 2,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     10,
+     12
+    ],
+    "aiExactFinalPtsRange": [
+     20,
+     96
+    ],
+    "aiExactAmountRangeAtStake100": [
+     2000,
+     9600
+    ]
+   }
+  },
+  {
+   "no": 5,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-05-godori-unrequited",
+   "first": "ai",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "기러기 없는 고도리",
+   "tanName": "제5탄 · 기러기 없는 고도리",
+   "tier": "2열·4열에 초단까지 다 주면서 기러기(8열)만 1턴에 싹쓸이하는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m05-02",
+    "m07-02",
+    "m08-02",
+    "m01-01",
+    "m03-01",
+    "m11-01"
+   ],
+   "handAi": [
+    "bonus1",
+    "m08-01",
+    "m08-03",
+    "m08-04",
+    "m03-03",
+    "m11-02",
+    "m12-04",
+    "m09-01",
+    "m09-03",
+    "m10-03"
+   ],
+   "handPlayer": [
+    "m02-03",
+    "m02-04",
+    "m04-02",
+    "m04-03",
+    "m05-01",
+    "m05-03",
+    "m07-01",
+    "m07-03",
+    "m06-01",
+    "m06-03"
+   ],
+   "deck": [
+    "bonus2",
+    "m01-02",
+    "m01-03",
+    "m02-02",
+    "m03-02",
+    "m03-04",
+    "m06-04",
+    "m07-04",
+    "m09-02",
+    "m10-01",
+    "m10-02",
+    "m10-04",
+    "m11-04",
+    "m12-01",
+    "m12-02",
+    "m05-04",
+    "m09-04",
+    "m12-03",
+    "m04-04",
+    "m11-03",
+    "m06-02",
+    "m01-04"
+   ],
+   "drawOrder": [
+    "m01-04",
+    "m06-02",
+    "m11-03",
+    "m04-04",
+    "m12-03",
+    "m09-04",
+    "m05-04",
+    "m12-02"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "bomb",
+     "month": 8,
+     "ids": [
+      "m08-01",
+      "m08-03",
+      "m08-04"
+     ]
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m03-03"
+    },
+    {
+     "turn": 3,
+     "play_bonuses": [
+      "bonus1"
+     ],
+     "type": "card",
+     "id": "m09-01"
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m12-04",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "바닥에 꾀꼬리(2열)와 두견새(4열), 그리고 초단(4·5·7띠)까지 먹음직스럽게 깔려 있어 유저가 금세 고도리+초단을 꿈꿉니다. 하지만 형님이 1턴 시작하자마자 기러기(8열)를 8월 폭탄으로 통째로 삼켜버리고, 유저가 초단(3점)에서 헛물켜는 사이 4광+국진쌍피로 가볍게 끝냅니다.",
+   "tauntLines": {
+    "start": "새 두 마리(2열·4열)랑 초단까지 바닥에 쫙 깔렸네. 기러기만 오면 대박이겠다?",
+    "mid": "미안하다 아우야~ 기러기(8열)는 1턴에 형님 주머니로 날아가 버렸어!",
+    "end": "고도리 짝사랑하느라 고생했다. 4광에 폭탄, 형님 승리!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 48384,
+    "uniqueStates": 4538,
+    "aiWin": 48384,
+    "userWin": 0,
+    "draw": 0,
+    "playerPeakScore": 6,
+    "playerPeakPi": 8,
+    "aiBaseRange": [
+     7,
+     20
+    ],
+    "aiFinalPtsRange": [
+     56,
+     168
+    ],
+    "aiGoRange": [
+     0,
+     1
+    ],
+    "verdict": "필승"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 417,
+    "uniqueVisitedStates": 565,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 3,
+    "playerExactMaxPeakPi": 6,
+    "aiMaxSteals": 2,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     7,
+     9
+    ],
+    "aiExactFinalPtsRange": [
+     28,
+     72
+    ],
+    "aiExactAmountRangeAtStake100": [
+     2800,
+     7200
+    ]
+   }
+  },
+  {
+   "no": 6,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-06-silent-bonus-ambush",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "조용한 보너스 두 장의 반전",
+   "tanName": "제6탄 · 조용한 보너스 두 장의 반전",
+   "tier": "2턴까지 0점으로 죽은 척하다 3~4턴에 보너스 쌍피+폭탄으로 뒤집는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-02",
+    "m03-02",
+    "m08-02",
+    "m04-02",
+    "m05-02",
+    "m07-02",
+    "m11-01",
+    "m09-01"
+   ],
+   "handAi": [
+    "m04-03",
+    "m05-03",
+    "bonus1",
+    "bonus2",
+    "m11-02",
+    "m11-03",
+    "m11-04",
+    "m07-03",
+    "m09-03",
+    "m12-04"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m01-03",
+    "m03-01",
+    "m03-03",
+    "m08-01",
+    "m08-03",
+    "m02-01",
+    "m02-03",
+    "m06-01",
+    "m06-03"
+   ],
+   "deck": [
+    "m02-02",
+    "m04-01",
+    "m04-04",
+    "m05-01",
+    "m05-04",
+    "m06-02",
+    "m07-01",
+    "m08-04",
+    "m09-02",
+    "m10-02",
+    "m10-04",
+    "m12-02",
+    "m12-03",
+    "m03-04",
+    "m07-04",
+    "m09-04",
+    "m10-03",
+    "m01-04",
+    "m12-01",
+    "m06-04",
+    "m10-01",
+    "m02-04"
+   ],
+   "drawOrder": [
+    "m02-04",
+    "m10-01",
+    "m06-04",
+    "m12-01",
+    "m01-04",
+    "m10-03",
+    "m09-04",
+    "m07-04",
+    "m03-04",
+    "m12-03"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "card",
+     "id": "m04-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m05-03"
+    },
+    {
+     "turn": 3,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "bomb",
+     "month": 11,
+     "ids": [
+      "m11-02",
+      "m11-03",
+      "m11-04"
+     ]
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m09-03",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "초반 1~2턴 동안 형님은 0점·피 2장뿐이라 유저가 3광(3점)을 먼저 챙기며 '이번엔 형님 패가 말렸구나' 하고 방심합니다. 하지만 3턴째 형님이 아껴둔 보너스 쌍피 2장과 11월 오동 폭탄, 4턴째 9월 국진 쌍피+초단을 연달아 터뜨리며 순식간에 전세를 뒤집습니다.",
+   "tauntLines": {
+    "start": "아이고 오늘 패가 영 안 붙네... 아우가 3광 먼저 챙겨가라.",
+    "mid": "자, 슬슬 구경 끝났지? 형님 소매에서 보너스 쌍피 두 장 나온다~",
+    "end": "초반에 잘나간다고 방심하면 안 되지! 보너스·폭탄·국진으로 역전 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 603848,
+    "uniqueStates": 66950,
+    "aiWin": 602400,
+    "userWin": 1448,
+    "draw": 0,
+    "playerPeakScore": 6,
+    "playerPeakPi": 12,
+    "aiBaseRange": [
+     9,
+     16
+    ],
+    "aiFinalPtsRange": [
+     18,
+     72
+    ],
+    "aiGoRange": [
+     0,
+     2
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 1902,
+    "uniqueVisitedStates": 2713,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 3,
+    "playerExactMaxPeakPi": 8,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     7,
+     9
+    ],
+    "aiExactFinalPtsRange": [
+     14,
+     36
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1400,
+     3600
+    ]
+   }
+  },
+  {
+   "no": 7,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-07-nade-and-bomb",
+   "first": "ai",
+   "turns": 4,
+   "gukjin": "yeol",
+   "title": "수류탄과 폭탄의 합주곡",
+   "tanName": "제7탄 · 수류탄과 폭탄의 합주곡",
+   "tier": "청단 쌓는 유저에게 수류탄(2+2)+폭탄(3+1)으로 피를 털어가는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-01",
+    "m01-02",
+    "m03-01",
+    "m08-01",
+    "m11-01",
+    "m06-02",
+    "m09-02",
+    "m10-02"
+   ],
+   "handAi": [
+    "m01-03",
+    "m01-04",
+    "m03-02",
+    "m03-03",
+    "m03-04",
+    "m02-02",
+    "m02-03",
+    "m08-03",
+    "m11-02",
+    "m12-04"
+   ],
+   "handPlayer": [
+    "m06-01",
+    "m06-03",
+    "m09-03",
+    "m09-04",
+    "m10-01",
+    "m10-03",
+    "m04-01",
+    "m04-03",
+    "m05-01",
+    "m05-03"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m02-04",
+    "m04-02",
+    "m05-02",
+    "m07-01",
+    "m07-02",
+    "m07-03",
+    "m07-04",
+    "m08-02",
+    "m09-01",
+    "m10-04",
+    "m11-04",
+    "m12-02",
+    "m12-03",
+    "m12-01",
+    "m06-04",
+    "m11-03",
+    "m05-04",
+    "m08-04",
+    "m04-04",
+    "m02-01"
+   ],
+   "drawOrder": [
+    "m02-01",
+    "m04-04",
+    "m08-04",
+    "m05-04",
+    "m11-03",
+    "m06-04",
+    "m12-01"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "nade",
+     "month": 1,
+     "ids": [
+      "m01-03",
+      "m01-04"
+     ]
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m02-02"
+    },
+    {
+     "turn": 3,
+     "type": "bomb",
+     "month": 3,
+     "ids": [
+      "m03-02",
+      "m03-03",
+      "m03-04"
+     ]
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m12-04",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 바닥의 청단(6·9·10띠)을 착실히 완성하고 피까지 긁어모으며 추격합니다. 하지만 형님이 1턴 1월 수류탄(2+2), 3턴 3월 폭탄(3+1)으로 유저의 피를 빼앗으며 4광+홍단 1고 후 4턴에 5광으로 흔들림 없이 역전승을 완성합니다.",
+   "tauntLines": {
+    "start": "청단은 아우가 가져가라. 대신 형님은 수류탄 하나 던지고 시작한다!",
+    "mid": "수류탄 다음에 진짜 폭탄까지 날아가는데, 피가 남아나겠어?",
+    "end": "청단 들고 잘 버텼다 아우야~ 5광에 홍단 폭탄, 1고 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 1557272,
+    "uniqueStates": 50242,
+    "aiWin": 1540480,
+    "userWin": 14232,
+    "draw": 2560,
+    "playerPeakScore": 15,
+    "playerPeakPi": 18,
+    "aiBaseRange": [
+     8,
+     14
+    ],
+    "aiFinalPtsRange": [
+     18,
+     60
+    ],
+    "aiGoRange": [
+     1,
+     1
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 406,
+    "uniqueVisitedStates": 554,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 3,
+    "playerExactMaxPeakPi": 7,
+    "aiMaxSteals": 2,
+    "aiExactGoRange": [
+     1,
+     1
+    ],
+    "aiExactBaseRange": [
+     18,
+     19
+    ],
+    "aiExactFinalPtsRange": [
+     76,
+     160
+    ],
+    "aiExactAmountRangeAtStake100": [
+     7600,
+     16000
+    ]
+   }
+  },
+  {
+   "no": 8,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-08-gukjin-betrayal",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "국진의 배신 (피 9장의 비극)",
+   "tanName": "제8탄 · 국진의 배신 (피 9장의 비극)",
+   "tier": "3턴 만에 3광+초단 6점 찍게 해주고 국진폭탄으로 1점 문턱에서 막는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-03",
+    "m03-03",
+    "m08-02",
+    "m04-02",
+    "m05-02",
+    "m07-02",
+    "m09-01",
+    "m06-02"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m09-02",
+    "m09-03",
+    "m09-04",
+    "m06-03",
+    "m10-02",
+    "m11-02",
+    "m12-04",
+    "m02-03"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m03-01",
+    "m08-01",
+    "m08-03",
+    "m04-01",
+    "m04-03",
+    "m05-01",
+    "m05-03",
+    "m07-01",
+    "m07-03"
+   ],
+   "deck": [
+    "m01-02",
+    "m01-04",
+    "m02-01",
+    "m02-02",
+    "m02-04",
+    "m03-02",
+    "m03-04",
+    "m06-01",
+    "m10-01",
+    "m11-01",
+    "m11-04",
+    "m12-03",
+    "m12-02",
+    "m08-04",
+    "m10-04",
+    "m04-04",
+    "m11-03",
+    "m05-04",
+    "m06-04",
+    "m12-01",
+    "m10-03",
+    "m07-04"
+   ],
+   "drawOrder": [
+    "m07-04",
+    "m10-03",
+    "m12-01",
+    "m06-04",
+    "m05-04",
+    "m11-03",
+    "m04-04",
+    "m10-04",
+    "m08-04",
+    "m12-02"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m10-02"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-02",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "바닥과 뒤집기 패가 절묘하게 맞아떨어져 유저가 단 3턴 만에 3광(1·3·8광, 3점) + 초단(4·5·7띠, 3점) = 정확히 6점에 도달합니다. 피 1장만 더 보태면 7점 스톱인 순간, 형님이 바닥의 국진(9열)을 9월 폭탄으로 낚아채 쌍피로 돌리며 유저의 피까지 빼앗아 6점 벽에 가두고 역전승합니다.",
+   "tauntLines": {
+    "start": "3턴 만에 3광에 초단 6점이 눈앞이네~ 피 1장만 더 붙으면 끝나겠다?",
+    "mid": "어허~ 바닥에 국진은 형님 거야! 9월 폭탄에 쌍피로 돌리고 피 한 장 뺏어간다~",
+    "end": "6점에서 딱 1점이 안 올라서 억울하지? 이게 바로 타짜의 탄이야!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 4473003,
+    "uniqueStates": 121262,
+    "aiWin": 1100539,
+    "userWin": 3027872,
+    "draw": 344592,
+    "playerPeakScore": 23,
+    "playerPeakPi": 20,
+    "aiBaseRange": [
+     7,
+     9
+    ],
+    "aiFinalPtsRange": [
+     14,
+     64
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 2787,
+    "uniqueVisitedStates": 3990,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 6,
+    "playerExactMaxPeakPi": 7,
+    "aiMaxSteals": 3,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     7,
+     10
+    ],
+    "aiExactFinalPtsRange": [
+     14,
+     40
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1400,
+     4000
+    ]
+   }
+  },
+  {
+   "no": 9,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-09-shake-bluff-real",
+   "first": "ai",
+   "turns": 4,
+   "gukjin": "yeol",
+   "title": "형님 흔들기 (허세인 줄 알았지?)",
+   "tanName": "제9탄 · 형님 흔들기 (허세인 줄 알았지?)",
+   "tier": "3턴까지 0점으로 방심시킨 뒤 4턴 한 방에 고도리·홍단·삼광 터뜨리는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-02",
+    "m03-02",
+    "m04-01",
+    "m08-02",
+    "m06-02",
+    "m09-02",
+    "m10-02",
+    "m05-01"
+   ],
+   "handAi": [
+    "m02-02",
+    "m02-03",
+    "m02-04",
+    "m08-01",
+    "m01-03",
+    "m01-04",
+    "m03-03",
+    "m03-04",
+    "m04-02",
+    "m04-03"
+   ],
+   "handPlayer": [
+    "m06-01",
+    "m06-03",
+    "m09-03",
+    "m09-04",
+    "m10-01",
+    "m10-03",
+    "m05-03",
+    "m05-04",
+    "m07-01",
+    "m07-03"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m05-02",
+    "m07-02",
+    "m08-03",
+    "m08-04",
+    "m09-01",
+    "m11-01",
+    "m11-02",
+    "m11-03",
+    "m11-04",
+    "m12-01",
+    "m12-02",
+    "m12-03",
+    "m12-04",
+    "m03-01",
+    "m07-04",
+    "m01-01",
+    "m10-04",
+    "m02-01",
+    "m06-04",
+    "m04-04"
+   ],
+   "drawOrder": [
+    "m04-04",
+    "m06-04",
+    "m02-01",
+    "m10-04",
+    "m01-01",
+    "m07-04",
+    "m03-01"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "shake",
+     "id": "m02-02"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m02-03"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m02-04"
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m08-01",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "형님이 1턴에 바닥에 없는 2월을 냅다 흔들고 3턴까지 점수가 0점입니다. 유저는 '형님 허세 부리다 완전히 꼬였네!' 하며 청단(6·9·10띠)을 완성해 앞서나가지만, 형님이 4턴 단 한 수로 고도리·홍단·삼광(11점)을 동시 완성하며 흔들기+광박 4배(44점)로 한 방에 끝냅니다.",
+   "tauntLines": {
+    "start": "아우야, 형님 2월 세 장 들고 그냥 흔든다! 바닥엔 없지만 기세로 가는 거야~",
+    "mid": "3턴째 0점이라고 웃었지? 이제 마지막 한 장만 뒤집으면 끝난다!",
+    "end": "고도리에 홍단, 삼광에 흔들기까지 한 방에 44점! 형님 기세 무시하면 안 되지~"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 720,
+    "uniqueStates": 99,
+    "aiWin": 720,
+    "userWin": 0,
+    "draw": 0,
+    "playerPeakScore": 3,
+    "playerPeakPi": 6,
+    "aiBaseRange": [
+     11,
+     11
+    ],
+    "aiFinalPtsRange": [
+     44,
+     44
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "필승"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 252,
+    "uniqueVisitedStates": 370,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 3,
+    "playerExactMaxPeakPi": 7,
+    "aiMaxSteals": 0,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     11,
+     11
+    ],
+    "aiExactFinalPtsRange": [
+     44,
+     44
+    ],
+    "aiExactAmountRangeAtStake100": [
+     4400,
+     4400
+    ]
+   }
+  },
+  {
+   "no": 10,
+   "season": "s1",
+   "variant": "tan",
+   "id": "tan-10-last-laugh-5turn",
+   "first": "player",
+   "turns": 5,
+   "gukjin": "double",
+   "title": "아깝다 아우야 (5턴 6점 역전극)",
+   "tanName": "제10탄 · 아깝다 아우야 (5턴 6점 역전극)",
+   "tier": "5턴 풀접전 끝에 유저 6점 문턱에서 1고 스톱으로 웃으며 끝내는 엔딩 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m01-01",
+    "m03-01",
+    "m06-02",
+    "m10-02",
+    "m11-01"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m01-03",
+    "m03-03",
+    "m11-02",
+    "m12-04",
+    "m06-03",
+    "m09-01",
+    "m09-03",
+    "m09-04"
+   ],
+   "handPlayer": [
+    "m02-02",
+    "m02-03",
+    "m04-02",
+    "m04-03",
+    "m08-01",
+    "m08-03",
+    "m05-02",
+    "m05-03",
+    "m07-03",
+    "m07-04"
+   ],
+   "deck": [
+    "m01-02",
+    "m01-04",
+    "m03-02",
+    "m05-01",
+    "m06-01",
+    "m07-01",
+    "m07-02",
+    "m10-01",
+    "m11-03",
+    "m11-04",
+    "m06-04",
+    "m12-03",
+    "m09-02",
+    "m05-04",
+    "m10-04",
+    "m08-04",
+    "m12-01",
+    "m04-04",
+    "m03-04",
+    "m12-02",
+    "m10-03",
+    "m02-04"
+   ],
+   "drawOrder": [
+    "m02-04",
+    "m10-03",
+    "m12-02",
+    "m03-04",
+    "m04-04",
+    "m12-01",
+    "m08-04",
+    "m10-04",
+    "m05-04",
+    "m09-02",
+    "m12-03",
+    "m06-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m01-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m12-04"
+    },
+    {
+     "turn": 5,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "선공 유저가 2·4·8월 고도리(5점)에 피까지 착실히 쌓아 4~5턴에 6점까지 치고 나가며 손에 땀을 쥐는 접전을 벌입니다. 하지만 유저의 7점째 패는 덱 맨 밑에 잠들어 있고, 형님이 4턴 1고(4광+피)를 외친 뒤 5턴 청단+국진폭탄으로 '아우야, 딱 1점 모자랐네~' 하며 명품 엔딩을 장식합니다.",
+   "tauntLines": {
+    "start": "마지막 판은 정정당당하게 5턴 승부다. 먼저 치고 올라와 봐!",
+    "mid": "크~ 아우 6점까지 올라왔네! 한 장만 더 붙으면 형님 지겠는데? 근데 형님 먼저 1고!",
+    "end": "아깝다 아우야~ 딱 1점 모자랐네! 다음에 또 배우러 와라!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 29860,
+    "uniqueStates": 4111,
+    "aiWin": 29760,
+    "userWin": 100,
+    "draw": 0,
+    "playerPeakScore": 9,
+    "playerPeakPi": 13,
+    "aiBaseRange": [
+     9,
+     17
+    ],
+    "aiFinalPtsRange": [
+     22,
+     144
+    ],
+    "aiGoRange": [
+     0,
+     1
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 3362,
+    "uniqueVisitedStates": 6889,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 6,
+    "playerExactMaxPeakPi": 10,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     1
+    ],
+    "aiExactBaseRange": [
+     12,
+     15
+    ],
+    "aiExactFinalPtsRange": [
+     24,
+     128
+    ],
+    "aiExactAmountRangeAtStake100": [
+     2400,
+     12800
+    ]
+   }
+  },
+  {
+   "no": 11,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-11-bigwang-betrayal",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "비광의 배신 (비삼광 2점의 한)",
+   "tanName": "제11탄 · 비광의 배신 (비삼광 2점의 한)",
+   "tier": "비삼광(2점)+초단(3점)=5점에 묶어두고 3광이었으면 이겼을 텐데 약 올리는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-03",
+    "m08-02",
+    "m12-02",
+    "m04-02",
+    "m05-02",
+    "m07-02",
+    "m06-02",
+    "m09-01"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m06-03",
+    "m10-02",
+    "m09-02",
+    "m09-03",
+    "m09-04",
+    "m11-02",
+    "m02-03",
+    "m03-03"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m08-01",
+    "m12-01",
+    "m04-01",
+    "m04-03",
+    "m05-01",
+    "m05-03",
+    "m07-01",
+    "m07-03",
+    "m08-03"
+   ],
+   "deck": [
+    "m01-02",
+    "m02-01",
+    "m02-02",
+    "m03-01",
+    "m03-02",
+    "m03-04",
+    "m06-01",
+    "m08-04",
+    "m10-01",
+    "m11-04",
+    "m12-03",
+    "m12-04",
+    "m02-04",
+    "m01-04",
+    "m10-04",
+    "m04-04",
+    "m11-03",
+    "m05-04",
+    "m06-04",
+    "m11-01",
+    "m10-03",
+    "m07-04"
+   ],
+   "drawOrder": [
+    "m07-04",
+    "m10-03",
+    "m11-01",
+    "m06-04",
+    "m05-04",
+    "m11-03",
+    "m04-04",
+    "m10-04",
+    "m01-04",
+    "m02-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m10-02"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-02",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 1광·8광·12비광으로 3광을 모으고 초단(4·5·7띠)까지 완성하지만, 하필 비광이 껴 있어 비삼광(2점)+초단(3점)=5점에서 멈춥니다. 비광 대신 3광이나 11광이었으면 6~7점 각이었는데 딱 1~2점 모자란 사이, 형님이 청단+국진폭탄+3연속 강탈로 4턴 역전승합니다.",
+   "tauntLines": {
+    "start": "어이쿠, 1광·8광에 비광까지 3광을 다 주네? 초단도 깔렸으니 쳐봐라.",
+    "mid": "하필 비광이 껴서 비삼광 2점이네~ 3광이었으면 벌써 6점인데 아깝다!",
+    "end": "비광이 발목 잡았구먼 아우야! 형님은 청단에 국진폭탄, 스톱이다!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 208678,
+    "uniqueStates": 29162,
+    "aiWin": 198542,
+    "userWin": 10136,
+    "draw": 0,
+    "playerPeakScore": 9,
+    "playerPeakPi": 15,
+    "aiBaseRange": [
+     7,
+     15
+    ],
+    "aiFinalPtsRange": [
+     16,
+     60
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 2388,
+    "uniqueVisitedStates": 3561,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 5,
+    "playerExactMaxPeakPi": 8,
+    "aiMaxSteals": 3,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     7,
+     10
+    ],
+    "aiExactFinalPtsRange": [
+     14,
+     40
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1400,
+     4000
+    ]
+   }
+  },
+  {
+   "no": 12,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-12-triple-double-tears",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "yeol",
+   "title": "쌍피 부자의 눈물",
+   "tanName": "제12탄 · 쌍피 부자의 눈물",
+   "tier": "오동쌍피·비쌍피·국진쌍피 3개를 다 먹여주고 5점(12피)에서 묶는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m09-01",
+    "m11-02",
+    "m12-04",
+    "m06-02",
+    "m01-02",
+    "m02-01",
+    "m03-02",
+    "m04-01"
+   ],
+   "handAi": [
+    "m02-02",
+    "m02-03",
+    "m02-04",
+    "m01-01",
+    "m03-01",
+    "m08-01",
+    "m04-03",
+    "m01-03",
+    "m03-03",
+    "m08-03"
+   ],
+   "handPlayer": [
+    "m09-02",
+    "m09-03",
+    "m11-01",
+    "m11-03",
+    "m12-01",
+    "m12-03",
+    "m06-01",
+    "m06-03",
+    "m10-02",
+    "m10-03"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m01-04",
+    "m03-04",
+    "m05-01",
+    "m05-02",
+    "m05-03",
+    "m05-04",
+    "m07-01",
+    "m07-02",
+    "m07-03",
+    "m07-04",
+    "m09-04",
+    "m11-04",
+    "m08-04",
+    "m10-04",
+    "m04-02",
+    "m12-02",
+    "m08-02",
+    "m06-04",
+    "m04-04",
+    "m10-01"
+   ],
+   "drawOrder": [
+    "m10-01",
+    "m04-04",
+    "m06-04",
+    "m08-02",
+    "m12-02",
+    "m04-02",
+    "m10-04",
+    "m08-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "bomb",
+     "month": 2,
+     "ids": [
+      "m02-02",
+      "m02-03",
+      "m02-04"
+     ]
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m01-01"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m03-01"
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m08-01",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 맞고의 꽃인 오동쌍피(11)·비쌍피(12)·국진쌍피(9) 3종 세트를 전부 독식하고 청단(6·9·10띠)까지 노리며 '피로만 10점 나겠다!' 하고 환호합니다. 하지만 단피 공급이 딱 끊기며 5점(최대 12피)에서 멈춰버리고, 그 사이 형님이 고도리+홍단+삼광+2월 폭탄으로 시원하게 엎어버립니다.",
+   "tauntLines": {
+    "start": "오동쌍피, 비쌍피, 국진까지 쌍피 세 개 다 아우 가져라~ 피 부자네!",
+    "mid": "쌍피가 세 개인데 단피가 안 붙네? 5점에서 딱 멈췄구먼~",
+    "end": "피만 모으다 판이 끝났네! 형님은 고도리·홍단·삼광 폭탄이다!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 26509080,
+    "uniqueStates": 60179,
+    "aiWin": 26245360,
+    "userWin": 263720,
+    "draw": 0,
+    "playerPeakScore": 9,
+    "playerPeakPi": 16,
+    "aiBaseRange": [
+     9,
+     13
+    ],
+    "aiFinalPtsRange": [
+     24,
+     112
+    ],
+    "aiGoRange": [
+     1,
+     1
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 2899,
+    "uniqueVisitedStates": 4254,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 5,
+    "playerExactMaxPeakPi": 12,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     11,
+     11
+    ],
+    "aiExactFinalPtsRange": [
+     22,
+     44
+    ],
+    "aiExactAmountRangeAtStake100": [
+     2200,
+     4400
+    ]
+   }
+  },
+  {
+   "no": 13,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-13-almost-every-dan",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "2/3 단의 저주 (5띠·고도리 6점)",
+   "tanName": "제13탄 · 2/3 단의 저주 (5띠·고도리 6점)",
+   "tier": "초단·청단 다 1장씩 모자란 5띠+고도리 6점에 묶어두는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m05-02",
+    "m06-02",
+    "m01-01",
+    "m03-01",
+    "m09-02"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m01-03",
+    "m03-03",
+    "m11-02",
+    "m12-04",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "m07-02"
+   ],
+   "handPlayer": [
+    "m02-02",
+    "m02-03",
+    "m04-02",
+    "m04-03",
+    "m08-01",
+    "m08-03",
+    "m05-03",
+    "m06-03",
+    "m10-02",
+    "m10-03"
+   ],
+   "deck": [
+    "m01-02",
+    "m01-04",
+    "m03-02",
+    "m04-04",
+    "m05-01",
+    "m06-01",
+    "m08-04",
+    "m10-01",
+    "m11-03",
+    "m11-04",
+    "m12-02",
+    "m12-03",
+    "m07-01",
+    "m02-04",
+    "m12-01",
+    "m06-04",
+    "m11-01",
+    "m05-04",
+    "m03-04",
+    "m07-04",
+    "m07-03",
+    "m10-04"
+   ],
+   "drawOrder": [
+    "m10-04",
+    "m07-03",
+    "m07-04",
+    "m03-04",
+    "m05-04",
+    "m11-01",
+    "m06-04",
+    "m12-01",
+    "m02-04",
+    "m07-01"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m01-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m12-04"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 고도리(5점)에 2홍·4초·5초·6청·10청까지 띠를 5장(1점)이나 모아 정확히 6점을 찍습니다. 초단(7초)이든 청단(9청)이든 딱 한 장만 나오면 바로 9점으로 끝나지만, 형님이 7초와 9청을 모두 틀어쥐고 4광+국진폭탄+3연속 강탈로 4턴에 마무리합니다.",
+   "tauntLines": {
+    "start": "고도리에 초단·청단까지 다 열려 보이네~ 아무거나 하나만 채워봐라!",
+    "mid": "초단도 2장, 청단도 2장, 띠는 5장인데 단이 하나도 안 붙네? 6점 참 답답하지?",
+    "end": "아우가 기다리던 9청은 형님 폭탄 안에 있었지~ 4광 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 5040,
+    "uniqueStates": 603,
+    "aiWin": 5028,
+    "userWin": 12,
+    "draw": 0,
+    "playerPeakScore": 6,
+    "playerPeakPi": 6,
+    "aiBaseRange": [
+     9,
+     14
+    ],
+    "aiFinalPtsRange": [
+     36,
+     120
+    ],
+    "aiGoRange": [
+     0,
+     1
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 2087,
+    "uniqueVisitedStates": 2951,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 6,
+    "playerExactMaxPeakPi": 6,
+    "aiMaxSteals": 3,
+    "aiExactGoRange": [
+     0,
+     1
+    ],
+    "aiExactBaseRange": [
+     9,
+     12
+    ],
+    "aiExactFinalPtsRange": [
+     18,
+     104
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1800,
+     10400
+    ]
+   }
+  },
+  {
+   "no": 14,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-14-six-yeol-scream",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "6열끗의 절규 (멍따 1장 전)",
+   "tanName": "제14탄 · 6열끗의 절규 (멍따 1장 전)",
+   "tier": "열끗 6장+초단 5점까지 퍼주고 멍따(7열) 1장 앞에서 꺾는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m04-01",
+    "m05-01",
+    "m06-01",
+    "m07-01",
+    "m10-01",
+    "m01-02",
+    "m02-01",
+    "m03-02"
+   ],
+   "handAi": [
+    "m02-02",
+    "m02-03",
+    "m02-04",
+    "m08-01",
+    "m01-01",
+    "m03-01",
+    "m09-01",
+    "m09-03",
+    "m11-02",
+    "m08-03"
+   ],
+   "handPlayer": [
+    "m04-02",
+    "m04-03",
+    "m05-02",
+    "m05-03",
+    "m06-03",
+    "m07-02",
+    "m07-03",
+    "m10-03",
+    "m12-02",
+    "m12-03"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m01-03",
+    "m01-04",
+    "m03-03",
+    "m03-04",
+    "m05-04",
+    "m06-02",
+    "m07-04",
+    "m08-04",
+    "m09-02",
+    "m10-02",
+    "m11-04",
+    "m12-04",
+    "m09-04",
+    "m12-01",
+    "m11-01",
+    "m04-04",
+    "m11-03",
+    "m10-04",
+    "m08-02",
+    "m06-04"
+   ],
+   "drawOrder": [
+    "m06-04",
+    "m08-02",
+    "m10-04",
+    "m11-03",
+    "m04-04",
+    "m11-01",
+    "m12-01",
+    "m09-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "bomb",
+     "month": 2,
+     "ids": [
+      "m02-02",
+      "m02-03",
+      "m02-04"
+     ]
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m08-01"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m01-01"
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m03-01",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "바닥에 열끗이 우수수 깔려 유저가 4·5·6·7·10·12열까지 열끗을 무려 6장이나 쓸어 담고 초단까지 얹어 5점을 기록합니다. 열끗 딱 1장만 더 먹으면 멍따(×2)가 터질 텐데, 남은 열끗(2·8·9)은 형님 손에 묶여 있고 형님이 4광+홍단+폭탄으로 깔끔하게 제압합니다.",
+   "tauntLines": {
+    "start": "바닥이 온통 동물(열끗) 농장이네~ 아우가 멍따 한번 노려봐라!",
+    "mid": "우와 열끗이 벌써 6장이네! 딱 한 마리만 더 잡으면 멍따인데?",
+    "end": "아이고, 마지막 한 마리는 형님 우리에 갇혀 있었네~ 4광·홍단 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 149692,
+    "uniqueStates": 19926,
+    "aiWin": 149480,
+    "userWin": 212,
+    "draw": 0,
+    "playerPeakScore": 6,
+    "playerPeakPi": 12,
+    "aiBaseRange": [
+     7,
+     7
+    ],
+    "aiFinalPtsRange": [
+     14,
+     28
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 2274,
+    "uniqueVisitedStates": 3399,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 5,
+    "playerExactMaxPeakPi": 6,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     7,
+     7
+    ],
+    "aiExactFinalPtsRange": [
+     14,
+     28
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1400,
+     2800
+    ]
+   }
+  },
+  {
+   "no": 15,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-15-triple-jjok-magic",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "쪽·쪽·쪽! 3연속 쪽질",
+   "tanName": "제15탄 · 쪽·쪽·쪽! 3연속 쪽질",
+   "tier": "폭탄 하나 안 쓰고 2·3·4턴 연속 쪽(쪽!)으로 피 3장을 쏙 빼가는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m05-03",
+    "m01-01",
+    "m03-01",
+    "m07-02",
+    "m10-02"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m01-03",
+    "m09-01",
+    "m11-01",
+    "m12-01",
+    "m07-03",
+    "m10-03",
+    "m03-02",
+    "m01-02"
+   ],
+   "handPlayer": [
+    "m02-03",
+    "m02-04",
+    "m04-03",
+    "m04-04",
+    "m08-03",
+    "m08-04",
+    "m05-04",
+    "m05-02",
+    "m06-03",
+    "m06-04"
+   ],
+   "deck": [
+    "m01-04",
+    "m03-03",
+    "m05-01",
+    "m07-01",
+    "m08-01",
+    "m09-02",
+    "m09-03",
+    "m10-01",
+    "m11-03",
+    "m11-04",
+    "m12-02",
+    "m12-03",
+    "m12-04",
+    "m06-01",
+    "m11-02",
+    "m04-02",
+    "m09-04",
+    "m02-02",
+    "m03-04",
+    "m10-04",
+    "m07-04",
+    "m06-02"
+   ],
+   "drawOrder": [
+    "m06-02",
+    "m07-04",
+    "m10-04",
+    "m03-04",
+    "m02-02",
+    "m09-04",
+    "m04-02",
+    "m11-02",
+    "m06-01",
+    "m12-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m01-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m09-01"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m11-01"
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m12-01",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "폭탄도 흔들기도 없이 순수 '뒤집기 손맛'으로만 유저를 농락하는 타짜의 정석 탄입니다. 유저가 고도리(5점)를 찍고 피를 모으는 사이, 형님이 2턴(9월 쪽)·3턴(11월 쪽)·4턴(12월 쪽) 3연속 쪽을 터뜨려 유저 피를 3장 연속 빼앗고 4광+피로 역전승합니다.",
+   "tauntLines": {
+    "start": "오늘은 폭탄 없이 조용히 손맛으로만 칠게. 고도리 편하게 먹어~",
+    "mid": "어라? 9월 쪽! 또 11월 쪽! 형님 손끝이 오늘 자석인가 보네~",
+    "end": "마지막 12월도 쪽! 3연속 쪽질에 피 다 털렸지? 4광 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 5040,
+    "uniqueStates": 538,
+    "aiWin": 5008,
+    "userWin": 32,
+    "draw": 0,
+    "playerPeakScore": 5,
+    "playerPeakPi": 5,
+    "aiBaseRange": [
+     8,
+     13
+    ],
+    "aiFinalPtsRange": [
+     32,
+     56
+    ],
+    "aiGoRange": [
+     0,
+     1
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 514,
+    "uniqueVisitedStates": 814,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 5,
+    "playerExactMaxPeakPi": 4,
+    "aiMaxSteals": 3,
+    "aiExactGoRange": [
+     0,
+     1
+    ],
+    "aiExactBaseRange": [
+     9,
+     11
+    ],
+    "aiExactFinalPtsRange": [
+     18,
+     48
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1800,
+     4800
+    ]
+   }
+  },
+  {
+   "no": 16,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-16-four-gwang-tragedy",
+   "first": "player",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "4광의 비극",
+   "tanName": "제16탄 · 4광의 비극",
+   "tier": "유저에게 4광(1·3·8·11광)을 통 크게 먹여주고 청단·초단으로 이기는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-03",
+    "m03-03",
+    "m08-02",
+    "m04-02",
+    "m05-02",
+    "m06-02",
+    "m07-02",
+    "m10-02"
+   ],
+   "handAi": [
+    "m04-03",
+    "m06-03",
+    "m10-03",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "m12-01",
+    "m04-01",
+    "m05-01",
+    "m07-01"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m01-04",
+    "m03-01",
+    "m03-04",
+    "m08-01",
+    "m08-03",
+    "m11-01",
+    "m11-04",
+    "m02-01",
+    "m02-03"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m02-02",
+    "m03-02",
+    "m04-04",
+    "m05-04",
+    "m06-01",
+    "m06-04",
+    "m07-04",
+    "m10-01",
+    "m10-04",
+    "m11-02",
+    "m12-02",
+    "m12-03",
+    "m12-04",
+    "m01-02",
+    "m09-02",
+    "m08-04",
+    "m07-03",
+    "m02-04",
+    "m05-03",
+    "m11-03"
+   ],
+   "drawOrder": [
+    "m11-03",
+    "m05-03",
+    "m02-04",
+    "m07-03",
+    "m08-04",
+    "m09-02",
+    "m01-02",
+    "m12-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "card",
+     "id": "m04-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m10-03"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 1광·3광·8광·11광까지 4광(4점)을 쓸어 담으며 '4광이면 무조건 이겼다! 비광만 오면 5광!' 하고 들뜹니다. 하지만 단이 하나도 안 붙고 피도 부족해 4점에서 묶인 사이, 형님이 비광을 숨긴 채 청단+초단+6띠+국진폭탄으로 4광을 눌러버리는 명승부 탄입니다.",
+   "tauntLines": {
+    "start": "광은 아우가 다 가져가라! 1·3·8·11광 4광까지 통 크게 양보한다~",
+    "mid": "4광이면 멋있지~ 근데 나머지 3점은 어디서 채울 거야? 비광은 형님 품에 있는데!",
+    "end": "4광 들고 지는 기분이 제일 짜릿하지? 청단·초단·6띠 폭탄 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 5040,
+    "uniqueStates": 442,
+    "aiWin": 5032,
+    "userWin": 8,
+    "draw": 0,
+    "playerPeakScore": 4,
+    "playerPeakPi": 10,
+    "aiBaseRange": [
+     8,
+     9
+    ],
+    "aiFinalPtsRange": [
+     16,
+     36
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 1445,
+    "uniqueVisitedStates": 2256,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 4,
+    "playerExactMaxPeakPi": 10,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     8,
+     9
+    ],
+    "aiExactFinalPtsRange": [
+     16,
+     36
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1600,
+     3600
+    ]
+   }
+  },
+  {
+   "no": 17,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-17-quiet-storm-comeback",
+   "first": "ai",
+   "turns": 4,
+   "gukjin": "double",
+   "title": "2턴 0점의 폭풍 반전",
+   "tanName": "제17탄 · 2턴 0점의 폭풍 반전",
+   "tier": "2턴까지 0점으로 잠잠하다 3~4턴에 고도리·청단·보너스로 몰아치는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-03",
+    "m03-03",
+    "m11-03",
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m06-02",
+    "m10-02"
+   ],
+   "handAi": [
+    "m06-03",
+    "m10-03",
+    "bonus1",
+    "bonus2",
+    "m02-03",
+    "m08-03",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "m12-04"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m01-02",
+    "m03-01",
+    "m03-02",
+    "m11-01",
+    "m11-04",
+    "m05-01",
+    "m05-03",
+    "m07-01",
+    "m07-03"
+   ],
+   "deck": [
+    "m02-02",
+    "m03-04",
+    "m04-02",
+    "m05-02",
+    "m06-01",
+    "m06-04",
+    "m07-02",
+    "m08-01",
+    "m08-04",
+    "m10-01",
+    "m10-04",
+    "m11-02",
+    "m12-03",
+    "m12-02",
+    "m01-04",
+    "m09-02",
+    "m04-04",
+    "m12-01",
+    "m07-04",
+    "m04-03",
+    "m05-04",
+    "m02-04"
+   ],
+   "drawOrder": [
+    "m02-04",
+    "m05-04",
+    "m04-03",
+    "m07-04",
+    "m12-01",
+    "m04-04",
+    "m09-02",
+    "m01-04",
+    "m12-02"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m10-03"
+    },
+    {
+     "turn": 3,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m08-03"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ],
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "형님이 1·2턴 연속 0점으로 점수를 한 점도 못 내자, 유저가 1·3·11광(3광)을 먼저 챙기며 승기를 잡은 듯 착각합니다. 하지만 3턴에 고도리+쌍보너스, 4턴에 청단+국진폭탄이 한꺼번에 터지며 순식간에 판을 뒤집는 역전 탄입니다.",
+   "tauntLines": {
+    "start": "아우야, 1·3·11광 3광 먼저 챙겨가라. 형님은 좀 천천히 갈게.",
+    "mid": "2턴까지 0점이라고 끝난 줄 알았지? 이제 고도리에 쌍보너스 나간다!",
+    "end": "후반 몰아치기 맛 좀 봤지? 고도리·청단·국진폭탄 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 720,
+    "uniqueStates": 92,
+    "aiWin": 720,
+    "userWin": 0,
+    "draw": 0,
+    "playerPeakScore": 3,
+    "playerPeakPi": 8,
+    "aiBaseRange": [
+     12,
+     15
+    ],
+    "aiFinalPtsRange": [
+     48,
+     64
+    ],
+    "aiGoRange": [
+     0,
+     1
+    ],
+    "verdict": "필승"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 412,
+    "uniqueVisitedStates": 588,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 3,
+    "playerExactMaxPeakPi": 10,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     0
+    ],
+    "aiExactBaseRange": [
+     11,
+     13
+    ],
+    "aiExactFinalPtsRange": [
+     22,
+     52
+    ],
+    "aiExactAmountRangeAtStake100": [
+     2200,
+     5200
+    ]
+   }
+  },
+  {
+   "no": 18,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-18-shake-then-bomb-5turn",
+   "first": "ai",
+   "turns": 5,
+   "gukjin": "double",
+   "title": "흔들고 폭탄까지 (5턴 심리전)",
+   "tanName": "제18탄 · 흔들고 폭탄까지 (5턴 심리전)",
+   "tier": "1턴 1월 흔들기 후 2턴까지 0점으로 끌어주다 4~5턴 폭탄으로 뒤집는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m02-01",
+    "m04-01",
+    "m08-02",
+    "m03-01",
+    "m09-02",
+    "m11-01",
+    "m12-01",
+    "m07-02"
+   ],
+   "handAi": [
+    "m01-01",
+    "m01-03",
+    "m01-04",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "bonus2",
+    "m11-02",
+    "m12-04",
+    "bonus1"
+   ],
+   "handPlayer": [
+    "m02-02",
+    "m02-03",
+    "m04-02",
+    "m04-03",
+    "m08-01",
+    "m08-03",
+    "m05-02",
+    "m05-03",
+    "m06-02",
+    "m06-03"
+   ],
+   "deck": [
+    "m01-02",
+    "m03-02",
+    "m05-01",
+    "m06-01",
+    "m07-01",
+    "m07-04",
+    "m08-04",
+    "m10-01",
+    "m10-02",
+    "m11-03",
+    "m11-04",
+    "m10-04",
+    "m04-04",
+    "m12-02",
+    "m03-03",
+    "m10-03",
+    "m02-04",
+    "m12-03",
+    "m06-04",
+    "m03-04",
+    "m05-04",
+    "m07-03"
+   ],
+   "drawOrder": [
+    "m07-03",
+    "m05-04",
+    "m03-04",
+    "m06-04",
+    "m12-03",
+    "m02-04",
+    "m10-03",
+    "m03-03",
+    "m12-02",
+    "m04-04",
+    "m10-04"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "shake",
+     "id": "m01-01"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m01-03"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 4,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ]
+    },
+    {
+     "turn": 5,
+     "type": "card",
+     "id": "m12-04",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "형님이 1턴에 바닥에 없는 1월을 흔들고 2턴까지 0점으로 잠잠해 유저가 고도리(5점)를 먼저 찍으며 승리를 예감합니다. 하지만 3턴에 아까 흔든 1월을 회수하고, 4턴 쌍보너스+9월 국진폭탄(1고), 5턴 4광 마무리로 흔들기×폭탄×피박 콤보를 꽂아 넣습니다.",
+   "tauntLines": {
+    "start": "1월 세 장 들고 흔들고 시작한다! 근데 바닥에 없네... 아우 고도리 먼저 먹어~",
+    "mid": "고도리 5점 좋네! 이제 아까 흔든 1월 챙기고, 쌍보너스+9월 국진폭탄 1고!",
+    "end": "흔들기에 폭탄, 1고 4광까지! 5턴 풀코스 잘 구경했지 아우야?"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 235284,
+    "uniqueStates": 22568,
+    "aiWin": 178968,
+    "userWin": 45436,
+    "draw": 10880,
+    "playerPeakScore": 19,
+    "playerPeakPi": 19,
+    "aiBaseRange": [
+     9,
+     16
+    ],
+    "aiFinalPtsRange": [
+     40,
+     272
+    ],
+    "aiGoRange": [
+     1,
+     2
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 2420,
+    "uniqueVisitedStates": 3420,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 5,
+    "playerExactMaxPeakPi": 9,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     1,
+     1
+    ],
+    "aiExactBaseRange": [
+     8,
+     11
+    ],
+    "aiExactFinalPtsRange": [
+     44,
+     192
+    ],
+    "aiExactAmountRangeAtStake100": [
+     4400,
+     19200
+    ]
+   }
+  },
+  {
+   "no": 19,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-19-six-point-seesaw-5turn",
+   "first": "player",
+   "turns": 5,
+   "gukjin": "double",
+   "title": "6점의 시소게임 (2턴 연속 헛스윙)",
+   "tanName": "제19탄 · 6점의 시소게임 (2턴 연속 헛스윙)",
+   "tier": "3턴 만에 3광+홍단 6점을 찍고 4·5턴 내내 딱 1점이 안 붙어 지는 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m01-02",
+    "m02-02",
+    "m03-02",
+    "m08-02",
+    "m06-02",
+    "m09-02",
+    "m10-02",
+    "m11-01"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m06-03",
+    "m10-03",
+    "m11-02",
+    "m12-04",
+    "m09-01",
+    "m09-03",
+    "m09-04",
+    "m07-02"
+   ],
+   "handPlayer": [
+    "m01-01",
+    "m01-03",
+    "m02-01",
+    "m02-03",
+    "m03-01",
+    "m03-03",
+    "m08-01",
+    "m08-03",
+    "m05-01",
+    "m05-04"
+   ],
+   "deck": [
+    "m01-04",
+    "m04-01",
+    "m04-04",
+    "m05-02",
+    "m06-01",
+    "m07-01",
+    "m08-04",
+    "m10-01",
+    "m11-04",
+    "m12-03",
+    "m11-03",
+    "m03-04",
+    "m06-04",
+    "m02-04",
+    "m07-04",
+    "m05-03",
+    "m12-02",
+    "m04-03",
+    "m10-04",
+    "m12-01",
+    "m07-03",
+    "m04-02"
+   ],
+   "drawOrder": [
+    "m04-02",
+    "m07-03",
+    "m12-01",
+    "m10-04",
+    "m04-03",
+    "m12-02",
+    "m05-03",
+    "m07-04",
+    "m02-04",
+    "m06-04",
+    "m03-04",
+    "m11-03"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "play_bonuses": [
+      "bonus1",
+      "bonus2"
+     ],
+     "type": "card",
+     "id": "m06-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m11-02"
+    },
+    {
+     "turn": 3,
+     "type": "card",
+     "id": "m12-04"
+    },
+    {
+     "turn": 4,
+     "type": "bomb",
+     "month": 9,
+     "ids": [
+      "m09-01",
+      "m09-03",
+      "m09-04"
+     ]
+    },
+    {
+     "turn": 5,
+     "type": "card",
+     "id": "m07-03",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "유저가 선공으로 3턴 만에 3광+홍단 6점에 도달해 '이제 아무거나 한 점만 나면 끝!'이라며 두 턴의 기회를 잡습니다. 하지만 4턴도 6점, 5턴도 6점에서 요지부동으로 묶인 사이 형님이 4턴 1고 → 5턴 청단+국진폭탄으로 뒤집는 숨 막히는 5턴 시소게임입니다.",
+   "tauntLines": {
+    "start": "3턴 만에 6점 찍을 패 줬으니까 4·5턴 안에 1점만 더 올려봐라~",
+    "mid": "4턴도 6점, 5턴도 6점? 그 마지막 1점이 왜 이렇게 안 붙지?",
+    "end": "두 턴이나 기회 줬는데 못 났네~ 청단에 국진폭탄, 1고 스톱!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 639270,
+    "uniqueStates": 50584,
+    "aiWin": 632784,
+    "userWin": 6486,
+    "draw": 0,
+    "playerPeakScore": 18,
+    "playerPeakPi": 16,
+    "aiBaseRange": [
+     9,
+     16
+    ],
+    "aiFinalPtsRange": [
+     20,
+     72
+    ],
+    "aiGoRange": [
+     1,
+     2
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 3923,
+    "uniqueVisitedStates": 6214,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 6,
+    "playerExactMaxPeakPi": 9,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     1,
+     1
+    ],
+    "aiExactBaseRange": [
+     8,
+     11
+    ],
+    "aiExactFinalPtsRange": [
+     18,
+     48
+    ],
+    "aiExactAmountRangeAtStake100": [
+     1800,
+     4800
+    ]
+   }
+  },
+  {
+   "no": 20,
+   "season": "s2",
+   "variant": "tan",
+   "id": "tan-20-s2-finale-5gwang-counter",
+   "first": "player",
+   "turns": 5,
+   "gukjin": "double",
+   "title": "시즌2 최종장 (4광 대치 끝 5광 피니시)",
+   "tanName": "제20탄 · 시즌2 최종장 (4광 대치 끝 5광 피니시)",
+   "tier": "5턴 접전에서 유저 초단+5띠 4점(8피)까지 올라간 뒤 마지막 턴 5광으로 끝내는 엔딩 탄",
+   "lockScript": true,
+   "goCall": "peak",
+   "floor": [
+    "m04-02",
+    "m05-02",
+    "m07-02",
+    "m01-01",
+    "m03-01",
+    "m08-01",
+    "m11-01",
+    "m12-01"
+   ],
+   "handAi": [
+    "m01-03",
+    "m03-03",
+    "m08-03",
+    "m11-02",
+    "m11-03",
+    "m11-04",
+    "m12-04",
+    "m09-01",
+    "m02-03",
+    "m09-03"
+   ],
+   "handPlayer": [
+    "m04-01",
+    "m04-03",
+    "m05-01",
+    "m05-03",
+    "m07-01",
+    "m07-03",
+    "m06-01",
+    "m06-02",
+    "m10-01",
+    "m10-02"
+   ],
+   "deck": [
+    "bonus1",
+    "bonus2",
+    "m01-02",
+    "m01-04",
+    "m02-01",
+    "m03-02",
+    "m06-04",
+    "m08-02",
+    "m08-04",
+    "m10-04",
+    "m12-02",
+    "m12-03",
+    "m09-02",
+    "m07-04",
+    "m02-04",
+    "m05-04",
+    "m09-04",
+    "m04-04",
+    "m02-02",
+    "m10-03",
+    "m03-04",
+    "m06-03"
+   ],
+   "drawOrder": [
+    "m06-03",
+    "m03-04",
+    "m10-03",
+    "m02-02",
+    "m04-04",
+    "m09-04",
+    "m05-04",
+    "m02-04",
+    "m07-04",
+    "m09-02"
+   ],
+   "aiPlan": [
+    {
+     "turn": 1,
+     "type": "card",
+     "id": "m01-03"
+    },
+    {
+     "turn": 2,
+     "type": "card",
+     "id": "m08-03"
+    },
+    {
+     "turn": 3,
+     "type": "bomb",
+     "month": 11,
+     "ids": [
+      "m11-02",
+      "m11-03",
+      "m11-04"
+     ]
+    },
+    {
+     "turn": 4,
+     "type": "card",
+     "id": "m09-01"
+    },
+    {
+     "turn": 5,
+     "type": "card",
+     "id": "m12-04",
+     "is_final": true
+    }
+   ],
+   "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
+   "narrative": "시즌2의 마지막을 장식하는 5턴 명승부입니다. 유저가 선공으로 4·5·7초단(3점)에 5띠(1점)와 8피까지 착실히 쌓아 4점으로 먼저 앞서나가며 4턴까지 형님과 팽팽하게 맞섭니다. 하지만 마지막 5턴, 형님이 숨겨둔 비광(12광)을 내리꽂으며 5광+피+폭탄(68~168점)으로 화려하게 피날레를 장식합니다.",
+   "tauntLines": {
+    "start": "시즌2 마지막 판이다 아우야. 초단에 띠·열끗까지 넉넉히 줄 테니 7점 먼저 찍어봐!",
+    "mid": "4턴째 아우는 초단에 5띠 4점, 형님도 4광 4점 동점이네? 마지막 턴 승부다!",
+    "end": "마지막 한 장이 비광이었다 아우야! 5광 피니시, 시즌2 완봉승이다!"
+   },
+   "engineProof": {
+    "engine": "engine.js",
+    "method": "scriptlocked_exhaustive_dfs",
+    "leaves": 1660828,
+    "uniqueStates": 100332,
+    "aiWin": 1345404,
+    "userWin": 315424,
+    "draw": 0,
+    "playerPeakScore": 15,
+    "playerPeakPi": 17,
+    "aiBaseRange": [
+     7,
+     12
+    ],
+    "aiFinalPtsRange": [
+     14,
+     48
+    ],
+    "aiGoRange": [
+     0,
+     0
+    ],
+    "verdict": "반격 라인"
+   },
+   "sourceProof": {
+    "method": "exhaustive_state_space_dfs",
+    "uniqueTerminalStates": 7745,
+    "uniqueVisitedStates": 12338,
+    "aiWinRateProven": 1,
+    "playerExactMaxPeakScore": 4,
+    "playerExactMaxPeakPi": 8,
+    "aiMaxSteals": 1,
+    "aiExactGoRange": [
+     0,
+     1
+    ],
+    "aiExactBaseRange": [
+     17,
+     20
+    ],
+    "aiExactFinalPtsRange": [
+     68,
+     168
+    ],
+    "aiExactAmountRangeAtStake100": [
+     6800,
+     16800
+    ]
+   }
+  }
+ ]
 };
 
   /* 1~4단계를 골고루 섞은 대표 레퍼토리 5종(5연승 복수 난입에서 순환 출격) */
@@ -4481,8 +7908,21 @@
     return DATA.extreme[0];
   }
   function all() { return DATA.aiFirst.concat(DATA.playerFirst); }
-  function every() { return all().concat(DATA.extreme, [DATA.bait]); }
-  /* 대국하기 — 22종 + 5광 미끼(쇼케이스 제외) 중 하나를 무작위로 */
+  function every() { return all().concat(DATA.extreme, [DATA.bait], DATA.tans || []); }
+  /* 필승 탄 — 타짜의 10대 필승 탄(시즌1·2) 20종. 선공별 목록 */
+  function tansOf(first) {
+    var list = DATA.tans || [];
+    var key = (first === 'ai') ? 'ai' : 'player';
+    return list.filter(function (p) { return p.first === key; });
+  }
+  /* 엔진 전수 DFS 실측에서 유저 승 0 · 무 0으로 나온 탄 */
+  function tansProven() {
+    return (DATA.tans || []).filter(function (p) {
+      var e = p.engineProof || {};
+      return e.userWin === 0 && e.draw === 0;
+    });
+  }
+  /* 대국하기 — 20종 + 극한 보스 2종 + 5광 미끼 + 20탄(쇼케이스 제외) 중 하나를 무작위로 */
   function randomPreset(rand) {
     var list = every();
     var r = typeof rand === 'function' ? rand() : Math.random();
@@ -4492,11 +7932,12 @@
   function stages() { return DATA.aiFirst.slice().sort(function (a, b) { return a.stage - b.stage; }); }
 
   var API = {
-    schema: 'pickle-matgo-tazza-presets/4',
+    schema: 'pickle-matgo-tazza-presets/5',
     aiFirst: DATA.aiFirst, playerFirst: DATA.playerFirst, extreme: DATA.extreme,
-    bait: DATA.bait, showcase: DATA.showcase,
+    bait: DATA.bait, showcase: DATA.showcase, tans: DATA.tans || [],
     REPERTOIRE: REPERTOIRE,
     pool: pool, byStage: byStage, extremeBoss: extremeBoss, all: all, every: every, stages: stages,
+    tansOf: tansOf, tansProven: tansProven,
     randomPreset: randomPreset,
     pickTazzaPreset: pickTazzaPreset
   };

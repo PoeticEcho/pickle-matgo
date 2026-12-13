@@ -398,6 +398,7 @@
   function presetRescue(S) {
     if (!S || !S.preset) return false;
     if (S.preset.goGrow) return false;         /* 초장기 보스 — 수순(고 사다리)을 끝까지 밟는다 */
+    if (S.preset.lockScript) return false;     /* 필승 탄 — 아우님이 점수를 내도 각본을 접지 않는다 */
     if (S.preset.boss) return true;            /* 수순이 어긋나기 쉬운 세트 — 처음부터 진짜 승부 */
     return scoreDetail(S.captured.me).total >= PRESET_RESCUE;
   }
@@ -410,6 +411,7 @@
   }
   /* 타짜 프리셋의 고/스톱 — 시나리오를 끝까지 밟는다
      · 초장기 보스(goGrow) — 점수가 늘 때마다 고를 부르고 마지막 수순에서 스톱(데이터의 aiGoPolicy)
+     · 필승 탄(goCall:'peak') — 7점 이상이고 점수가 늘 때마다 고, 마지막 수순(is_final) 뒤 스톱
      · 그 밖의 프리셋 — 수순이 남아 있으면 중간에 끊지 않고 고로 이어 간다(1~3고 사다리),
        수순이 끝나면 그때 스톱한다. call_go 는 그 차례의 고를 미리 예약해 두는 표시.
      · 스톱은 엔진이 강제하는 경우에만 — 손패 0장(마지막 손패) 또는 고 뒤 점수가 늘지 않아 고도 스톱도 못 할 때
@@ -421,6 +423,14 @@
     var goN = S.go[p] || 0;
     if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';          /* 고 뒤 점수 그대로 — 고도 스톱도 불가 */
     if (!realCount(S, p)) return 'stop';                              /* 낼 손패가 없다 — 엔진 자동 스톱 */
+    /* 필승 탄의 고 정책(원본 aiGoPolicy) — 7점 이상이고 점수가 늘 때마다 고를 부르고,
+       마지막 수순(is_final)을 마친 뒤에 스톱한다. data 의 goCall:'peak' 가 이 정책을 켠다. */
+    if (S.preset && S.preset.goCall === 'peak') {
+      var lst = S.presetLastStep || null;
+      if (lst && lst.is_final) return 'stop';
+      S.presetGoMark = S.presetIdx || 0;
+      return 'go';
+    }
     var more = !!presetStep(S);                                       /* 아직 밟을 수순이 남았나 */
     if (S.preset && S.preset.goGrow) return more ? 'go' : 'stop';      /* 보스 — 마지막 수순까지 고 */
     if (S.presetGoDue > 0) { S.presetGoDue--; S.presetGoMark = S.presetIdx || 0; return 'go'; }  /* 수순이 부른 고 */

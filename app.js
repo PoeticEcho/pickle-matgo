@@ -468,10 +468,10 @@ function saveLS(key, val) { try { localStorage.setItem(key, JSON.stringify(val))
 
 /* ============================================================
    전설의 타짜 형님 — 숨겨진 도전 모드
-     · 20종 세트(1~10단계 · 선공/후공) + 극한 보스 2종 + 5광 미끼 + 868,352점 쇼케이스
+     · 20종 세트(1~10단계 · 선공/후공) + 극한 보스 2종 + 5광 미끼 + 20탄(시즌1·2) + 868,352점 쇼케이스
      · 5연승하면 다음 대국에 타짜 형님이 복수전으로 난입(레퍼토리 5종 순환)
      · 홈의 타짜 피클 카드를 5초 꾹 누르면 해금(localStorage 저장)
-     · 도전 화면의 '대국하기' — 타짜 23종(5광 미끼 포함) 중 무작위 한 판
+     · 도전 화면의 '대국하기' — 타짜 43종(5광 미끼·필승 탄 포함) 중 무작위 한 판
      · 타짜 모드로 시작한 판은 '한 판 더'를 눌러도 타짜 모드로 이어진다(로비로 나가면 해제)
    ============================================================ */
 const LS_UNLOCK = 'pickle_matgo_tajja_unlock';
@@ -540,7 +540,7 @@ function tazzaWinBadgeHtml(w) {
   const tip = tazzaWinTip(w);
   return '<span class="s-w" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '">W</span>';
 }
-/* 상단 요약 칩 — 이긴 타짜가 하나라도 있으면 '정복 n/23' */
+/* 상단 요약 칩 — 이긴 타짜가 하나라도 있으면 '정복 n/43' */
 function tazzaConquestHtml() {
   if (!TAZZA_OK) return '';
   const wins = readTazzaWins();
@@ -566,10 +566,10 @@ async function showBossIntro(preset) {
   flash('타짜 형님 난입!');
 }
 
-/* ---------- 숨겨진 도전 화면(1~10단계 + 극한 보스 + 5광 미끼 + 쇼케이스) ---------- */
-function stageRow(p, tag, no) {
+/* ---------- 숨겨진 도전 화면(1~10단계 + 20탄 + 극한 보스 + 5광 미끼 + 쇼케이스) ---------- */
+function stageRow(p, tag, no, cls) {
   const w = tazzaWinOf(p.id);
-  return '<button class="stage-row' + (w ? ' won' : '') + '" data-preset="' + esc(p.id) + '">' +
+  return '<button class="stage-row' + (w ? ' won' : '') + (cls ? ' ' + cls : '') + '" data-preset="' + esc(p.id) + '">' +
     '<span class="s-no">' + esc(no || (p.stage ? p.stage : '👑')) + '</span>' +
     '<span class="s-txt"><b>' + esc(p.title) + '</b><small>' + esc(p.tier || '') + '</small></span>' +
     tazzaWinBadgeHtml(w) +
@@ -582,6 +582,32 @@ function baitNoteHtml(p) {
     '<b>🎣 5광 미끼 심리전</b> — ' + (bm.turn || 3) + '턴 유저 ' + (bm.playerScore || 7) + '점(4광+홍단) · 손패 ' + (bm.playerRemainingHand || 7) + '장 · 미끼 ' + esc(String(bm.playerBaitCard || '')) + '/' + esc(String(bm.floorBaitCard || '')) + ' · 그때 타짜 ' + (bm.aiScoreAtBaitMoment || 0) + '점·피 ' + (bm.aiPiAtBaitMoment || 0) + '장' +
     '<span>스톱하면 유저 승리(광박 ×2 = 14점) · <b>1고</b>를 누르면 이후 모든 갈래에서 타짜 고박 파산(폭탄·피박·독박 ×8 · 88~136점)</span></div>';
 }
+/* 필승 탄 — 타짜의 10대 필승 탄(시즌1·2). 각본 고정·원본 고 정책으로 engine.js 전수 DFS 를 돌린
+   실측(engineProof)을 함께 보여 준다 — 유저 승 0 이면 '필승', 반격 라인이 있으면 '반격'. */
+function tanProven(p) {
+  const e = (p && p.engineProof) || {};
+  return e.userWin === 0 && e.draw === 0;
+}
+function tanNoteHtml(list) {
+  if (!list.length) return '';
+  const proven = list.filter(tanProven).length;
+  return '<div class="tan-note"><b>⚔️ engine.js 전수 DFS 실측</b> — 이 탭 ' + list.length + '종 중 ' +
+    '<b>필승 ' + proven + '종</b>(유저 승 0 · 무 0) · 반격 ' + (list.length - proven) + '종' +
+    '<span>각본을 고정한 채 유저의 모든 합법 수(패·보너스·폭탄·흔들기·바닥 선택·국진·고/스톱)를 끝까지 탐색 — <b>반격</b>은 유저가 이길 수 있는 라인이 있다는 실측입니다</span></div>';
+}
+function tanSectionHtml(first) {
+  const tans = (TAZZA.tansOf ? TAZZA.tansOf(first) : []) || [];
+  if (!tans.length) return '';
+  let html = '';
+  [['s1', '시즌1'], ['s2', '시즌2']].forEach(([key, label]) => {
+    const list = tans.filter(p => (p.season || 's1') === key).sort((a, b) => a.no - b.no);
+    if (!list.length) return;
+    html += '<div class="stage-sec">번외 · 타짜의 10대 필승 탄 · ' + label + '</div>' +
+      '<div class="stage-list">' + list.map(p => stageRow(p, tanProven(p) ? '필승' : '반격', p.no, 'tan-row')).join('') + '</div>' +
+      tanNoteHtml(list);
+  });
+  return html;
+}
 function stagesHtml(first) {
   const list = TAZZA.pool(first);
   const ex = TAZZA.extremeBoss(first);
@@ -590,12 +616,13 @@ function stagesHtml(first) {
   const n = TAZZA.every().length;
   return '<h3 class="tz-h3">👑 전설의 타짜 형님 ' + tazzaConquestHtml() + '</h3>' +
     '<p class="sub">바로 <b>대국하기</b>로 무작위 타짜와 붙거나, 아래에서 단계를 골라 도전하세요.<br>“아우님들이 자꾸 기죽어서 내가 직접 왔다”</p>' +
-    '<button class="dae-btn" id="randomTazzaBtn">⚔️ 대국하기<small>타짜 ' + n + '종(5광 미끼 포함) 중 무작위 · 쇼케이스 제외</small></button>' +
+    '<button class="dae-btn" id="randomTazzaBtn">⚔️ 대국하기<small>타짜 ' + n + '종(5광 미끼·필승 탄 포함) 중 무작위 · 쇼케이스 제외</small></button>' +
     '<div class="tz-toggle" id="tzToggle">' +
     '<button class="tz-t' + (first === 'player' ? ' on' : '') + '" data-first="player">유저 선공</button>' +
     '<button class="tz-t' + (first === 'ai' ? ' on' : '') + '" data-first="ai">타짜 선공</button>' +
     '</div>' +
     '<div class="stage-list scroll" id="stageList">' + rows + '</div>' +
+    tanSectionHtml(first) +
     (ex ? '<div class="stage-sec">번외 · 초장기 난공불락 보스</div><div class="stage-list">' + stageRow(ex, '보스') + '</div>' : '') +
     (bait ? '<div class="stage-sec">번외 · 심리 난이도</div><div class="stage-list">' + stageRow(bait, '미끼', '🎣') + '</div>' + baitNoteHtml(bait) : '') +
     '<button class="showcase-btn" id="showcaseBtn">🏆 극한 쇼케이스 · 엔진 합법 최고점 <b>868,352점</b> <small>(16,384배)</small></button>' +

@@ -255,18 +255,18 @@ ok('덱 순서 독립: 뒤집힐 2장 순서만 바꿔도 타짜의 수가 같�
 ok('덱 내용 독립: 남은 더미를 통째로 섞어도 타짜의 수가 같다',
   stat.shufDiff === 0,
   'cases=' + stat.cases + ' diff=' + stat.shufDiff + (stat.shufEx.length ? ' ' + stat.shufEx.join(' | ') : ''));
-ok('하네스 무결성: 23종 프리셋 대국이 stuck·guard 없이 끝난다',
+ok('하네스 무결성: ' + presets.length + '종 프리셋 대국이 stuck·guard 없이 끝난다',
   stat.stuck === 0 && stat.guard === 0 && stat.invariantFail === 0,
   'games=' + stat.games + ' stuck=' + stat.stuck + ' guard=' + stat.guard + ' inv=' + stat.invariantFail);
 const covered = presets.filter(P => stat.byPreset[P.id].fairCases > 0);
-ok('공정 대전 케이스 모집: 23종 모두에서 각본 이탈 판단을 확인했다',
+ok('공정 대전 케이스 모집: ' + presets.length + '종 모두에서 각본 이탈 판단을 확인했다',
   covered.length === presets.length,
   'covered=' + covered.length + '/' + presets.length + ' 미확인=' + presets.filter(P => !stat.byPreset[P.id].fairCases).map(P => P.id).join(','));
 
 /* 프리셋 정의(각본)는 그대로 남아 있는가 — 수순 자체는 건드리지 않았다 */
 (function planIntact() {
   const bad = presets.filter(P => !P.aiPlan || !P.aiPlan.length);
-  ok('각본 유지: 23종 모두 aiPlan(타짜 수순)을 그대로 갖고 있다', bad.length === 0, bad.map(P => P.id).join(','));
+  ok('각본 유지: ' + presets.length + '종 모두 aiPlan(타짜 수순)을 그대로 갖고 있다', bad.length === 0, bad.map(P => P.id).join(','));
 })();
 
 let fails = 0;
