@@ -171,13 +171,27 @@ function visit(S, ctx, depth) {
 }
 
 function advance(S, ctx, depth) {
-  let guard = 0;
+  let guard = 0, ended = false;
   while (guard++ < 400) {
     if (cardCount(S) !== 50) { S.over = true; S.overReason = 'stuck'; return { type: 'over' }; }
     if (S.over) return { type: 'over' };
     if (S.pending) {
-      if (S.pending.p === 'ai') { resolveAiPending(S); continue; }
+      if (S.pending.p === 'ai') {
+        /* 선택 대기(총통·국진·바닥패) 해소 — 차례가 끝났는지 함께 기억한다 */
+        const pend = S.pending;
+        if (pend.kind === 'chongtong') ended = !!MATGO.resolveChongtong(S, MATGO.aiChongtong(S, 'ai')).endTurn || ended;
+        else if (pend.kind === 'gukjin') ended = !!MATGO.resolveGukjin(S, MATGO.aiGukjinMode(S, 'ai')).endTurn || ended;
+        else ended = !!MATGO.resolvePick(S, MATGO.aiPendingPick(S, 'ai', pend.cards).id).endTurn || ended;
+        continue;
+      }
       return { type: 'pending', ended: false };
+    }
+    if (ended) {                                  /* 차례가 끝난 뒤에야 고/스톱 — 한 차례에 한 번 */
+      ended = false;
+      aiGoStop(S);
+      if (S.over) return { type: 'over' };
+      S.turn = 'me';
+      continue;
     }
     const p = S.turn;
     if (!canAct(S, p)) {
@@ -191,11 +205,7 @@ function advance(S, ctx, depth) {
     if (!act) { S.over = true; S.overReason = 'stuck'; return { type: 'over' }; }
     const st = MATGO.play(S, 'ai', act, { autoPick: c => MATGO.aiPendingPick(S, 'ai', c) });
     if (!st.events.length && !st.pending) { S.over = true; S.overReason = 'stuck'; return { type: 'over' }; }
-    if (st.pending) continue;
-    if (st.endTurn) {
-      aiGoStop(S);
-      if (!S.over) S.turn = 'me';
-    }
+    ended = !!st.endTurn;
   }
   S.over = true; S.overReason = 'guard';
   return { type: 'over' };
@@ -307,8 +317,8 @@ function afterUserAction(S, st, ctx, depth, ended) {
   const bt = TAZZA.bait;
   ok('5광 미끼 프리셋: 카테고리·미끼 순간·고박 증명·초기 뻑 0개', bt.id === 'bait-gobak-5gwang-trap' && bt.category === 'psychological_bait_gobak' &&
     !!bt.disclaimer && bt.baitMoment && bt.baitMoment.turn === 3 && bt.baitMoment.playerScore === 7 && bt.baitMoment.aiScoreAtBaitMoment === 0 &&
-    bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches === 480 && bt.postBaitExhaustiveProof.totalMultiplier === 32 &&
-    bt.postBaitExhaustiveProof.aiExactFinalPts === 736 && bt.first === 'player',
+    bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches === 66 && bt.postBaitExhaustiveProof.totalMultiplier === 8 &&
+    bt.postBaitExhaustiveProof.aiExactFinalPts === 88 && bt.postBaitExhaustiveProof.aiFinalPtsRange.join(',') === '88,136' && bt.first === 'player',
     JSON.stringify([bt.category, bt.baitMoment && bt.baitMoment.turn, bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches]));
   const btPeok = {};
   bt.floor.forEach(id => { const c = MATGO.buildDeck(true).find(x => x.id === id); if (c) btPeok[c.month] = (btPeok[c.month] || 0) + 1; });

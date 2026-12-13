@@ -528,10 +528,9 @@ function stageRow(p, tag, no) {
 function baitNoteHtml(p) {
   if (!p) return '';
   const bm = p.baitMoment || {};
-  const proof = p.postBaitExhaustiveProof || {};
   return '<div class="bait-note">' +
     '<b>🎣 5광 미끼 심리전</b> — ' + (bm.turn || 3) + '턴 유저 ' + (bm.playerScore || 7) + '점(4광+홍단) · 손패 ' + (bm.playerRemainingHand || 7) + '장 · 미끼 ' + esc(String(bm.playerBaitCard || '')) + '/' + esc(String(bm.floorBaitCard || '')) + ' · 그때 타짜 ' + (bm.aiScoreAtBaitMoment || 0) + '점·피 ' + (bm.aiPiAtBaitMoment || 0) + '장' +
-    '<span>스톱하면 유저 승리 · <b>1고</b>를 누르면 ' + (proof.verifiedBranches || 480) + '분기 고박 대역전 파산(폭탄·피박·고박 배수)</span></div>';
+    '<span>스톱하면 유저 승리(광박 ×2 = 14점) · <b>1고</b>를 누르면 이후 모든 갈래에서 타짜 고박 파산(폭탄·피박·독박 ×8 · 88~136점)</span></div>';
 }
 function stagesHtml(first) {
   const list = TAZZA.pool(first);
@@ -1973,8 +1972,9 @@ async function playTurn(p) {
 }
 /* 한 수 적용 + 연출 — 바닥을 고정한 상태에서 단계별로 드러낸다 */
 async function applyTurn(p, action, snap, pre, actInfo) {
-  /* autoPick 은 AI 차례에만 — 내 차례에 뒤집은 패가 바닥 두 장과 맞으면 반드시 내가 고른다 */
-  const st = MATGO.play(S, p, action, p === 'ai' ? { autoPick: (cands) => MATGO.aiBest(cands, S, p) } : null);
+  /* autoPick 은 AI 차례에만 — 내 차례에 뒤집은 패가 바닥 두 장과 맞으면 반드시 내가 고른다
+     화면과 엔진의 AI 선택 경로는 하나 — MATGO.aiPendingPick(타짜 각본의 지정 패 우선) */
+  const st = MATGO.play(S, p, action, p === 'ai' ? { autoPick: (cands) => MATGO.aiPendingPick(S, p, cands) } : null);
   const accepted = !!(st.events.length || st.pending);
   vlogStep('play', actInfo, st.events, pre, { accepted: accepted, endTurn: !!st.endTurn, awaitingPick: !!st.pending });
   if (!accepted) return 'reject';
@@ -2026,7 +2026,7 @@ async function applyTurn(p, action, snap, pre, actInfo) {
     const cands = pend.cards;
     const flipCard = pend.flipCard;
     setHint('가져올 패를 고르세요', true);
-    const chosen = (p === 'me') ? await pickFloorPanel(cands, '뒤집힌 패가 바닥 두 장과 맞았습니다', flipCard) : MATGO.aiBest(cands, S, p);
+    const chosen = (p === 'me') ? await pickFloorPanel(cands, '뒤집힌 패가 바닥 두 장과 맞았습니다', flipCard) : MATGO.aiPendingPick(S, p, cands);
     if (!S || S.over) return false;
     const snap2 = snapRects();
     const pre2 = VLOG.zoneMap(S);

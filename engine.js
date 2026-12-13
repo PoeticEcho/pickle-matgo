@@ -358,13 +358,13 @@
     if (step.type === 'pass') return la.pass ? { type: 'pass' } : null;
     return null;
   }
-  /* 타짜 프리셋 차례의 수 — 계획대로 두고, 계획이 어긋나면 hard AI 가 직접 판단한다 */
+  /* 타짜 프리셋 차례의 수 — 계획대로 두고, 계획이 어긋나면 공정 대전(일반 고수)으로 넘긴다 */
   function presetAction(S, p) {
     if (!S || !S.preset) return aiAction(S, p, 'hard');
     var la = legalActions(S, p);
     if (!la) return null;
     if (la.flipOnly) return { type: 'flip', id: la.bombIds[0] };   /* 폭탄 패 — 수순을 쓰지 않는다 */
-    /* 타짜의 진짜 실력 — 아우님이 기세를 올리면(3점 이상) 수순을 접고 판을 읽고 친다 */
+    /* 수순을 접는 순간부터는 공정 대전 — 아우님이 기세를 올렸거나(1점 이상) 보스 세트·수순 소진 */
     if (presetRescue(S)) return presetBossAction(S, p);
     var step = presetStep(S);
     if (!step) return presetBossAction(S, p);                       /* 수순 끝 — 남은 판은 진짜 승부 */
@@ -388,13 +388,12 @@
     }
     /* 3) 본수 */
     var act = presetPlannedMove(S, p, step, la);
-    if (!act) return presetBossAction(S, p);                        /* 계획이 국면과 어긋남 — 진짜 승부 */
-    if (!act) return null;
+    if (!act) return presetBossAction(S, p);                        /* 계획이 국면과 어긋남 — 공정 대전 */
     S.presetMoveDone = true;
     presetAdvance(S, step);
     return act;
   }
-  /* 타짜가 진짜 실력을 내는 순간 — 아우님이 기세를 올리면(2점 이상) 수순을 접는다 */
+  /* 수순을 접는 조건 — 아우님이 기세를 올리면(1점 이상) 타짜는 각본을 버리고 공정 대전으로 들어간다 */
   var PRESET_RESCUE = 1;      /* 아우님이 1점이라도 내면 타짜가 진짜 승부로 들어간다 */
   function presetRescue(S) {
     if (!S || !S.preset) return false;
@@ -402,127 +401,12 @@
     if (S.preset.boss) return true;            /* 수순이 어긋나기 쉬운 세트 — 처음부터 진짜 승부 */
     return scoreDetail(S.captured.me).total >= PRESET_RESCUE;
   }
-  /* ---------------- 타짜 프리셋: 판 읽기 도구 ---------------- */
-  function cloneState(S) {
-    var o = {}, k;
-    function cp(c) { var x = { id: c.id, month: c.month, kind: c.kind }; if (c.tti) x.tti = c.tti; if (c.art) x.art = c.art; if (c.by !== undefined) x.by = c.by; if (c.turn !== undefined) x.turn = c.turn; if (c.gukjinAs) x.gukjinAs = c.gukjinAs; return x; }
-    function arr(l) { return (l || []).map(cp); }
-    for (k in S) {
-      var v = S[k];
-      if (k === 'preset') { o[k] = v; continue; }
-      if (k === 'log') { o[k] = []; continue; }
-      if (k === 'hands' || k === 'captured') { o[k] = { me: arr(v.me), ai: arr(v.ai) }; continue; }
-      if (k === 'peoks') { o[k] = (v || []).map(function (pk) { return { month: pk.month, cards: arr(pk.cards), by: pk.by, turn: pk.turn }; }); continue; }
-      if (k === 'pending') {
-        o[k] = v ? { p: v.p, kind: v.kind, cards: arr(v.cards), flipCard: v.flipCard ? cp(v.flipCard) : null, month: v.month, source: v.source } : null;
-        continue;
-      }
-      if (Array.isArray(v)) { o[k] = arr(v); continue; }
-      if (v && typeof v === 'object') { o[k] = {}; for (var kk in v) o[k][kk] = v[kk]; continue; }
-      o[k] = v;
-    }
-    return o;
-  }
-  /* 유저가 지금 둘 수 있는 모든 수 */
-  function presetUserActions(S) {
-    var a = legalActions(S, 'me');
-    if (!a) return [];
-    if (a.flipOnly) return [{ type: 'flip', id: a.bombIds[0] }];
-    if (a.pass) return [{ type: 'pass' }];
-    var acts = [];
-    (a.bonus || []).forEach(function (id) { acts.push({ type: 'bonus', id: id }); });
-    (a.cards || []).forEach(function (id) {
-      var c = byId(S.hands.me, id);
-      var ms = c ? S.floor.filter(function (f) { return f.month === c.month; }) : [];
-      if (ms.length === 2) ms.forEach(function (m) { acts.push({ type: 'card', id: id, pick: m.id }); });
-      else acts.push({ type: 'card', id: id });
-    });
-    (a.shake || []).forEach(function (m) { acts.push({ type: 'shake', month: m }); });
-    (a.bomb || []).forEach(function (b) { acts.push({ type: 'bomb', month: b.month }); });
-    return acts;
-  }
-  /* 수를 둔 뒤 남은 선택(국진·바닥 선택)을 유저에게 가장 이로운 쪽으로 골라 점수를 낸다 */
-  function presetBestUserScore(S, pending, depth) {
-    if (!S) return 0;
-    if (S.over) return S.winner === 'me' ? 99 : scoreDetail(S.captured.me).total;
-    if (!pending) return scoreDetail(S.captured.me).total;
-    if (depth > 3) return scoreDetail(S.captured.me).total;
-    var best = 0, i;
-    if (pending.kind === 'chongtong') return 99;          /* 총통을 받으면 10점 즉시 승리 */
-    if (pending.kind === 'gukjin') {
-      for (i = 0; i < 2; i++) {
-        var Sg = cloneState(S);
-        var rg = resolveGukjin(Sg, i ? 'double' : 'yeol');
-        best = Math.max(best, presetBestUserScore(Sg, rg.pending || null, depth + 1));
-      }
-      return best;
-    }
-    var cands = pending.cards || [];
-    for (i = 0; i < cands.length; i++) {
-      var Sp = cloneState(S);
-      var rp = resolvePick(Sp, cands[i].id);
-      best = Math.max(best, presetBestUserScore(Sp, rp.pending || null, depth + 1));
-    }
-    return best;
-  }
-  /* 아우님이 이번 한 차례에 만들 수 있는 최고 점수 (지금 차례가 누구든 유저 관점으로 본다) */
-  function presetUserMaxNext(S) {
-    if (!S) return 0;
-    var base = scoreDetail(S.captured.me).total;
-    if (S.over) return S.winner === 'me' ? 99 : base;
-    var S0 = cloneState(S);
-    S0.turn = 'me';
-    S0.pending = null;
-    var best = base;
-    var acts = presetUserActions(S0);
-    for (var i = 0; i < acts.length; i++) {
-      var S2 = cloneState(S0);
-      var st = play(S2, 'me', acts[i], null);
-      if (!st.events.length && !st.pending) continue;
-      var v = presetBestUserScore(S2, st.pending || null, 0);
-      if (v > best) best = v;
-    }
-    return best;
-  }
-  /* 타짜의 진짜 승부 — 판을 다 읽고 점수를 앞세운다(수순이 어긋나거나 아우님이 기세를 올렸을 때) */
+  /* ---------------- 타짜 프리셋: 공정 대전 ----------------
+     각본(aiPlan)에 적힌 수순은 그대로 두되, 각본을 벗어난 판단(수순 소진·국면 불일치·기세 회복)은
+     숨은 더미(S.deck)의 내용도 순서도 읽지 않는다. 일반 고수(aiAction hard · 공개 정보만)와 똑같은
+     판단을 쓴다 — 바닥·먹은 패·미지 패 분포(장수)만 본다. 덱 순서를 바꿔도 같은 수가 나온다. */
   function presetBossAction(S, p) {
-    if (!S) return null;
-    var la = legalActions(S, p);
-    if (!la) return null;
-    if (la.flipOnly) return { type: 'flip', id: la.bombIds[0] };
-    if (la.pass) return { type: 'pass' };
-    var opp = other(p), acts = [];
-    (la.bonus || []).forEach(function (id) { acts.push({ type: 'bonus', id: id }); });
-    (la.cards || []).forEach(function (id) {
-      var c = byId(S.hands[p], id);
-      var ms = c ? S.floor.filter(function (f) { return f.month === c.month; }) : [];
-      if (ms.length === 2) {
-        var bm = ms[0], bg = -1e9;
-        ms.forEach(function (m) {
-          var g = scoreDetail(S.captured[p].concat([c, m])).total - scoreDetail(S.captured[p]).total;
-          var risky = gainOf(S, opp, [m]);
-          if (g * 10 - risky > bg) { bg = g * 10 - risky; bm = m; }
-        });
-        acts.push({ type: 'card', id: id, pick: bm.id });
-      } else acts.push({ type: 'card', id: id });
-    });
-    (la.shake || []).forEach(function (m) { acts.push({ type: 'shake', month: m }); });
-    (la.bomb || []).forEach(function (b) { acts.push({ type: 'bomb', month: b.month }); });
-    var my0 = scoreDetail(S.captured[p]).total, opp0 = scoreDetail(S.captured[opp]).total;
-    var best = null, bv = -1e9;
-    for (var i = 0; i < acts.length; i++) {
-      var S2 = cloneState(S);
-      var st = play(S2, p, acts[i], { autoPick: (function (SS) { return function (c) { return aiPendingPick(SS, p, c); }; })(S2) });
-      if (!st.events.length && !st.pending) continue;
-      if (S2.over) { if (S2.winner === p) return acts[i]; continue; }
-      var gain = scoreDetail(S2.captured[p]).total - my0;
-      var loss = scoreDetail(S2.captured[opp]).total - opp0;
-      var v = gain * 100 - loss * 60;
-      if (scoreDetail(S2.captured[p]).total < 7) v -= presetUserMaxNext(S2) * 12;   /* 아우님 7점 허용 위험 */
-      if (!S2.floor.length && !S2.peoks.length) v += 25;                            /* 판쓸이 */
-      if (v > bv) { bv = v; best = acts[i]; }
-    }
-    return best || aiAction(S, p, 'hard', true);
+    return aiAction(S, p, 'hard', true);          /* plain: 프리셋 수순을 거치지 않는 순수 AI 판단 */
   }
   /* 타짜 프리셋의 고/스톱 — 시나리오를 끝까지 밟는다
      · 초장기 보스(goGrow) — 점수가 늘 때마다 고를 부르고 마지막 수순에서 스톱(데이터의 aiGoPolicy)
@@ -545,23 +429,6 @@
     for (var i = S.presetIdx || 0; i < plan.length; i++) if (plan[i].call_go) { futureGo = true; break; }
     if (futureGo && more && (S.presetIdx || 0) > (S.presetGoMark || 0)) { S.presetGoMark = S.presetIdx; return 'go'; }
     return 'stop';
-  }
-  /* 다음 타짜 차례에 늘어날 점수(고를 부를지 판단할 때 쓴다) */
-  function presetNextGain(S, p) {
-    var S2 = cloneState(S);
-    S2.turn = p; S2.pending = null;
-    var before = scoreDetail(S2.captured[p]).total;
-    var act = presetAction(S2, p);
-    if (!act) return 0;
-    var st = play(S2, p, act, { autoPick: function (c) { return aiPendingPick(S2, p, c); } });
-    if (!st.events.length && !st.pending) return 0;
-    var pend = st.pending, guard = 0;
-    while (pend && guard++ < 4) {
-      if (pend.kind === 'chongtong') { resolveChongtong(S2, 'take'); pend = null; break; }
-      if (pend.kind === 'gukjin') { var rg = resolveGukjin(S2, aiGukjinMode(S2, p)); pend = rg.pending || null; continue; }
-      var rp = resolvePick(S2, aiPendingPick(S2, p, pend.cards).id); pend = rp.pending || null;
-    }
-    return scoreDetail(S2.captured[p]).total - before;
   }
   /* 뒤집은 패가 바닥 두 장과 맞았을 때 — 프리셋은 지정한 패를, 아니면 AI 계산 */
   function aiPendingPick(S, p, cands) {

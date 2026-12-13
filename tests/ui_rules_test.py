@@ -643,7 +643,7 @@ def main():
         print('stages', json.dumps(i0, ensure_ascii=False))
         assert i0['dae'] and i0['pool'] == 23 and i0['rows'] == 12, i0
         assert i0['bait'] and i0['baitTag'] == '미끼' and i0['note'], i0
-        assert '5광 미끼' in i0['noteTxt'] and '고박' in i0['noteTxt'] and '480' in i0['noteTxt'], i0['noteTxt']
+        assert '5광 미끼' in i0['noteTxt'] and '고박' in i0['noteTxt'] and '×8' in i0['noteTxt'] and '480' not in i0['noteTxt'], i0['noteTxt']
         assert i0['sheet']['sh'] <= i0['sheet']['ch'] + 2, i0['sheet']
         i1 = pg.evaluate(TEST_I_RANDOM)
         print('random', json.dumps(i1, ensure_ascii=False))

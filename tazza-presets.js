@@ -3021,8 +3021,8 @@
   "first": "player",
   "turns": 7,
   "gukjin": "double",
-  "summary": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 4~7턴 전 480분기에서 100% 타짜 736점(32배) 대역전 고박 파산.",
-  "disclaimer": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 4~7턴 전 480분기에서 100% 타짜 736점(32배) 대역전 고박 파산.",
+  "summary": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 전 분기(66)에서 100% 타짜 고박 파산(폭탄·피박·독박 ×8 = 88~136점).",
+  "disclaimer": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 전 분기(66)에서 100% 타짜 고박 파산(폭탄·피박·독박 ×8 = 88~136점).",
   "floor": [
    "m01-02",
    "m03-02",
@@ -3169,18 +3169,23 @@
   },
   "postBaitExhaustiveProof": {
    "method": "exhaustive_dfs_after_turn3_1go",
-   "verifiedBranches": 480,
+   "verifiedBranches": 66,
    "aiWinRateAfterPlayer1Go": 1,
    "playerMaxScoreAfter1Go": 7,
-   "aiExactFinalPts": 736,
-   "aiExactAmountAtStake100": 73600,
-   "guaranteedMults": [
-    "3고(×2)",
-    "폭탄×2(×4)",
-    "고박(×2)",
-    "피박(×2)"
+   "aiExactFinalPts": 88,
+   "aiFinalPtsRange": [
+    88,
+    136
    ],
-   "totalMultiplier": 32
+   "aiExactAmountAtStake100": 8800,
+   "guaranteedMults": [
+    "폭탄(×2)",
+    "피박(×2)",
+    "독박(×2)"
+   ],
+   "totalMultiplier": 8,
+   "remeasured": "2026-12-13 tests/bait_branches.js — 화면(bait_actual.py)이 저장한 미끼 국면 상태에서 전수 분기, 공정 대전 엔진(853a00e+) 기준",
+   "previousClaim": "480분기 · 736점(32배) — 덱을 읽던 타짜 판단으로 잰 값"
   }
  },
  "showcase": {
