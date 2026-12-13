@@ -4457,7 +4457,7 @@
    "deck": 22
   }
  },
- "tans":  [
+ "tans": [
   {
    "no": 1,
    "season": "s1",
@@ -4506,7 +4506,7 @@
     "m10-03"
    ],
    "deck": [
-    "bonus2",
+    "m04-04",
     "m01-04",
     "m03-02",
     "m05-01",
@@ -4520,7 +4520,7 @@
     "m12-02",
     "m12-03",
     "m07-03",
-    "m04-04",
+    "bonus2",
     "m06-04",
     "m02-04",
     "m06-03",
@@ -4537,7 +4537,7 @@
     "m06-03",
     "m02-04",
     "m06-04",
-    "m04-04",
+    "bonus2",
     "m07-03"
    ],
    "aiPlan": [
@@ -4583,24 +4583,24 @@
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 5040,
     "uniqueStates": 572,
-    "aiWin": 5032,
-    "userWin": 8,
+    "aiWin": 5040,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 5,
-    "playerPeakPi": 8,
+    "playerPeakPi": 9,
     "aiBaseRange": [
      7,
-     11
+     12
     ],
     "aiFinalPtsRange": [
-     28,
-     88
+     14,
+     96
     ],
     "aiGoRange": [
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -4677,7 +4677,7 @@
    ],
    "deck": [
     "m01-04",
-    "m04-01",
+    "m08-04",
     "m04-04",
     "m05-04",
     "m06-01",
@@ -4689,7 +4689,7 @@
     "m11-04",
     "m12-03",
     "m04-03",
-    "m08-04",
+    "m04-01",
     "m07-03",
     "m03-04",
     "m12-02",
@@ -4708,7 +4708,7 @@
     "m12-02",
     "m03-04",
     "m07-03",
-    "m08-04",
+    "m04-01",
     "m04-03"
    ],
    "aiPlan": [
@@ -4753,26 +4753,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 5214,
-    "uniqueStates": 708,
-    "aiWin": 5182,
-    "userWin": 32,
+    "leaves": 5156,
+    "uniqueStates": 701,
+    "aiWin": 5156,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 6,
-    "playerPeakPi": 12,
+    "playerPeakPi": 11,
     "aiBaseRange": [
-     7,
-     10
+     8,
+     11
     ],
     "aiFinalPtsRange": [
-     14,
-     40
+     16,
+     44
     ],
     "aiGoRange": [
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -4860,28 +4860,28 @@
     "m10-04",
     "m12-02",
     "m12-03",
-    "m12-01",
-    "m05-01",
+    "m02-02",
+    "m10-02",
     "m07-04",
     "m06-01",
-    "m10-02",
+    "m05-01",
     "m04-02",
     "m07-02",
-    "m02-02",
+    "m12-01",
     "m09-04",
     "m06-02"
    ],
    "drawOrder": [
     "m06-02",
     "m09-04",
-    "m02-02",
+    "m12-01",
     "m07-02",
     "m04-02",
-    "m10-02",
+    "m05-01",
     "m06-01",
     "m07-04",
-    "m05-01",
-    "m12-01"
+    "m10-02",
+    "m02-02"
    ],
    "aiPlan": [
     {
@@ -4930,26 +4930,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 34856,
-    "uniqueStates": 4267,
-    "aiWin": 32120,
-    "userWin": 2736,
+    "leaves": 30240,
+    "uniqueStates": 3296,
+    "aiWin": 30240,
+    "userWin": 0,
     "draw": 0,
-    "playerPeakScore": 10,
-    "playerPeakPi": 12,
+    "playerPeakScore": 6,
+    "playerPeakPi": 7,
     "aiBaseRange": [
      7,
-     11
+     12
     ],
     "aiFinalPtsRange": [
-     56,
-     192
+     112,
+     224
     ],
     "aiGoRange": [
      0,
-     1
+     2
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -5027,7 +5027,7 @@
    "deck": [
     "m01-04",
     "m04-02",
-    "m05-02",
+    "m03-04",
     "m06-01",
     "m07-01",
     "m07-02",
@@ -5038,7 +5038,7 @@
     "m12-02",
     "m12-03",
     "m07-04",
-    "m03-04",
+    "m05-02",
     "m10-04",
     "m02-04",
     "m06-04",
@@ -5057,7 +5057,7 @@
     "m06-04",
     "m02-04",
     "m10-04",
-    "m03-04",
+    "m05-02",
     "m07-04"
    ],
    "aiPlan": [
@@ -5104,13 +5104,13 @@
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 5040,
     "uniqueStates": 584,
-    "aiWin": 5032,
-    "userWin": 8,
+    "aiWin": 5040,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 3,
     "playerPeakPi": 7,
     "aiBaseRange": [
-     9,
+     7,
      14
     ],
     "aiFinalPtsRange": [
@@ -5121,7 +5121,7 @@
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -5367,7 +5367,7 @@
    ],
    "deck": [
     "m02-02",
-    "m04-01",
+    "m06-04",
     "m04-04",
     "m05-01",
     "m05-04",
@@ -5385,14 +5385,14 @@
     "m10-03",
     "m01-04",
     "m12-01",
-    "m06-04",
+    "m04-01",
     "m10-01",
     "m02-04"
    ],
    "drawOrder": [
     "m02-04",
     "m10-01",
-    "m06-04",
+    "m04-01",
     "m12-01",
     "m01-04",
     "m10-03",
@@ -5443,10 +5443,10 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 5100,
-    "uniqueStates": 465,
-    "aiWin": 5092,
-    "userWin": 8,
+    "leaves": 5160,
+    "uniqueStates": 475,
+    "aiWin": 5160,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 3,
     "playerPeakPi": 8,
@@ -5462,7 +5462,7 @@
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -5669,7 +5669,7 @@
    "gukjin": "double",
    "title": "국진의 배신 (피 9장의 비극)",
    "tanName": "제8탄 · 국진의 배신 (피 9장의 비극)",
-   "tier": "3턴 만에 3광+초단 6점 찍게 해주고 국진폭탄으로 1점 문턱에서 막는 탄",
+   "tier": "피만 긁어모으는 유저를 4점 벽에 묶고, 국진폭탄으로 피까지 빼앗는 탄",
    "lockScript": true,
    "goCall": "peak",
    "floor": [
@@ -5695,52 +5695,52 @@
     "m02-03"
    ],
    "handPlayer": [
+    "m01-04",
+    "m02-01",
+    "m02-04",
+    "m03-04",
+    "m10-03",
+    "m10-04",
+    "m11-03",
+    "m11-04",
+    "m12-02",
+    "m12-03"
+   ],
+   "deck": [
     "m01-01",
     "m03-01",
-    "m08-01",
-    "m08-03",
     "m04-01",
     "m04-03",
     "m05-01",
     "m05-03",
     "m07-01",
-    "m07-03"
-   ],
-   "deck": [
+    "m07-03",
+    "m08-01",
+    "m08-03",
     "m01-02",
-    "m01-04",
-    "m02-01",
     "m02-02",
-    "m02-04",
     "m03-02",
-    "m03-04",
     "m06-01",
-    "m10-01",
-    "m11-01",
-    "m11-04",
-    "m12-03",
-    "m12-02",
-    "m08-04",
-    "m10-04",
-    "m04-04",
-    "m11-03",
     "m05-04",
-    "m06-04",
     "m12-01",
-    "m10-03",
+    "m08-04",
+    "m04-04",
+    "m10-01",
+    "m06-04",
+    "m11-01",
     "m07-04"
    ],
    "drawOrder": [
     "m07-04",
-    "m10-03",
-    "m12-01",
+    "m11-01",
     "m06-04",
-    "m05-04",
-    "m11-03",
+    "m10-01",
     "m04-04",
-    "m10-04",
     "m08-04",
-    "m12-02"
+    "m12-01",
+    "m05-04",
+    "m06-01",
+    "m03-02"
    ],
    "aiPlan": [
     {
@@ -5775,35 +5775,35 @@
     }
    ],
    "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
-   "narrative": "바닥과 뒤집기 패가 절묘하게 맞아떨어져 유저가 단 3턴 만에 3광(1·3·8광, 3점) + 초단(4·5·7띠, 3점) = 정확히 6점에 도달합니다. 피 1장만 더 보태면 7점 스톱인 순간, 형님이 바닥의 국진(9열)을 9월 폭탄으로 낚아채 쌍피로 돌리며 유저의 피까지 빼앗아 6점 벽에 가두고 역전승합니다.",
+   "narrative": "유저가 선공으로 바닥의 피를 닥치는 대로 쓸어 담으며 \"피로만 10점 나겠다!\" 하고 호기를 부립니다. 하지만 점수 패는 하나도 붙지 않아 4점 벽에 막히고, 그 사이 형님이 보너스 쌍피 두 장으로 유저 피를 빼앗은 뒤 바닥의 국진(9열)을 9월 폭탄으로 낚아채 쌍피로 돌리며 남은 피까지 통째로 쓸어갑니다. 피만 잔뜩 모은 유저는 4점에서 주저앉습니다.",
    "tauntLines": {
-    "start": "3턴 만에 3광에 초단 6점이 눈앞이네~ 피 1장만 더 붙으면 끝나겠다?",
-    "mid": "어허~ 바닥에 국진은 형님 거야! 9월 폭탄에 쌍피로 돌리고 피 한 장 뺏어간다~",
-    "end": "6점에서 딱 1점이 안 올라서 억울하지? 이게 바로 타짜의 탄이야!"
+    "start": "아우야, 피는 얼마든지 긁어라. 점수는 형님이 챙긴다.",
+    "mid": "피가 열 장이 넘는데 점수가 왜 안 오르지? 아깝다 아우야~",
+    "end": "국진이 쌍피가 됐네! 피까지 형님이 가져간다!"
    },
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 861819,
-    "uniqueStates": 34468,
-    "aiWin": 349369,
-    "userWin": 488450,
-    "draw": 24000,
-    "playerPeakScore": 19,
-    "playerPeakPi": 18,
+    "leaves": 32948,
+    "uniqueStates": 3851,
+    "aiWin": 32948,
+    "userWin": 0,
+    "draw": 0,
+    "playerPeakScore": 4,
+    "playerPeakPi": 12,
     "aiBaseRange": [
      7,
-     9
+     15
     ],
     "aiFinalPtsRange": [
      14,
-     64
+     60
     ],
     "aiGoRange": [
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -5999,9 +5999,9 @@
    "first": "player",
    "turns": 5,
    "gukjin": "double",
-   "title": "아깝다 아우야 (5턴 6점 역전극)",
-   "tanName": "제10탄 · 아깝다 아우야 (5턴 6점 역전극)",
-   "tier": "5턴 풀접전 끝에 유저 6점 문턱에서 1고 스톱으로 웃으며 끝내는 엔딩 탄",
+   "title": "아깝다 아우야 (5턴 5점 역전극)",
+   "tanName": "제10탄 · 아깝다 아우야 (5턴 5점 역전극)",
+   "tier": "5턴 풀접전 끝에 유저 5점 문턱에서 1고 스톱으로 웃으며 끝내는 엔딩 탄",
    "lockScript": true,
    "goCall": "peak",
    "floor": [
@@ -6018,7 +6018,7 @@
     "bonus1",
     "bonus2",
     "m01-03",
-    "m03-03",
+    "m08-04",
     "m11-02",
     "m12-04",
     "m06-03",
@@ -6052,9 +6052,9 @@
     "m06-04",
     "m12-03",
     "m09-02",
-    "m05-04",
+    "m03-03",
     "m10-04",
-    "m08-04",
+    "m05-04",
     "m12-01",
     "m04-04",
     "m03-04",
@@ -6069,9 +6069,9 @@
     "m03-04",
     "m04-04",
     "m12-01",
-    "m08-04",
-    "m10-04",
     "m05-04",
+    "m10-04",
+    "m03-03",
     "m09-02",
     "m12-03",
     "m06-04"
@@ -6114,22 +6114,22 @@
     }
    ],
    "aiGoPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
-   "narrative": "선공 유저가 2·4·8월 고도리(5점)에 피까지 착실히 쌓아 4~5턴에 6점까지 치고 나가며 손에 땀을 쥐는 접전을 벌입니다. 하지만 유저의 7점째 패는 덱 맨 밑에 잠들어 있고, 형님이 4턴 1고(4광+피)를 외친 뒤 5턴 청단+국진폭탄으로 '아우야, 딱 1점 모자랐네~' 하며 명품 엔딩을 장식합니다.",
+   "narrative": "선공 유저가 2·4·8월 고도리(5점)에 피까지 착실히 쌓아 4~5턴에 5점까지 치고 나가며 손에 땀을 쥐는 접전을 벌입니다. 하지만 유저의 7점째 패는 덱 맨 밑에 잠들어 있고, 형님이 4턴 1고(4광+피)를 외친 뒤 5턴 청단+국진폭탄으로 '아우야, 딱 1점 모자랐네~' 하며 명품 엔딩을 장식합니다.",
    "tauntLines": {
     "start": "마지막 판은 정정당당하게 5턴 승부다. 먼저 치고 올라와 봐!",
-    "mid": "크~ 아우 6점까지 올라왔네! 한 장만 더 붙으면 형님 지겠는데? 근데 형님 먼저 1고!",
-    "end": "아깝다 아우야~ 딱 1점 모자랐네! 다음에 또 배우러 와라!"
+    "mid": "크~ 아우 5점까지 올라왔네! 두 장만 더 붙으면 형님 지겠는데? 근데 형님 먼저 1고!",
+    "end": "아깝다 아우야~ 딱 2점 모자랐네! 다음에 또 배우러 와라!"
    },
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 29860,
-    "uniqueStates": 4111,
-    "aiWin": 29760,
-    "userWin": 100,
+    "leaves": 30240,
+    "uniqueStates": 4093,
+    "aiWin": 30240,
+    "userWin": 0,
     "draw": 0,
-    "playerPeakScore": 9,
-    "playerPeakPi": 13,
+    "playerPeakScore": 5,
+    "playerPeakPi": 11,
     "aiBaseRange": [
      9,
      17
@@ -6142,7 +6142,7 @@
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -6230,28 +6230,28 @@
     "m11-04",
     "m12-03",
     "m12-04",
-    "m02-04",
+    "m05-04",
     "m01-04",
     "m10-04",
-    "m04-04",
     "m11-03",
-    "m05-04",
+    "m04-04",
+    "m02-04",
     "m06-04",
     "m11-01",
-    "m10-03",
-    "m07-04"
+    "m07-04",
+    "m10-03"
    ],
    "drawOrder": [
-    "m07-04",
     "m10-03",
+    "m07-04",
     "m11-01",
     "m06-04",
-    "m05-04",
-    "m11-03",
+    "m02-04",
     "m04-04",
+    "m11-03",
     "m10-04",
     "m01-04",
-    "m02-04"
+    "m05-04"
    ],
    "aiPlan": [
     {
@@ -6295,26 +6295,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 55936,
-    "uniqueStates": 6094,
-    "aiWin": 48672,
-    "userWin": 7264,
+    "leaves": 137586,
+    "uniqueStates": 11166,
+    "aiWin": 137586,
+    "userWin": 0,
     "draw": 0,
-    "playerPeakScore": 9,
-    "playerPeakPi": 15,
+    "playerPeakScore": 6,
+    "playerPeakPi": 10,
     "aiBaseRange": [
      7,
-     15
+     17
     ],
     "aiFinalPtsRange": [
      14,
-     56
+     68
     ],
     "aiGoRange": [
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -6404,24 +6404,24 @@
     "m07-04",
     "m09-04",
     "m11-04",
-    "m08-04",
-    "m10-04",
+    "m06-04",
     "m04-02",
+    "m10-04",
     "m12-02",
     "m08-02",
-    "m06-04",
+    "m08-04",
     "m04-04",
     "m10-01"
    ],
    "drawOrder": [
     "m10-01",
     "m04-04",
-    "m06-04",
+    "m08-04",
     "m08-02",
     "m12-02",
-    "m04-02",
     "m10-04",
-    "m08-04"
+    "m04-02",
+    "m06-04"
    ],
    "aiPlan": [
     {
@@ -6461,26 +6461,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 341712,
-    "uniqueStates": 4153,
-    "aiWin": 339488,
-    "userWin": 2224,
+    "leaves": 50996,
+    "uniqueStates": 5196,
+    "aiWin": 50996,
+    "userWin": 0,
     "draw": 0,
-    "playerPeakScore": 4,
-    "playerPeakPi": 11,
+    "playerPeakScore": 5,
+    "playerPeakPi": 12,
     "aiBaseRange": [
-     11,
+     9,
      14
     ],
     "aiFinalPtsRange": [
-     22,
-     112
+     20,
+     120
     ],
     "aiGoRange": [
      0,
-     0
+     1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -6561,7 +6561,7 @@
     "m03-02",
     "m04-04",
     "m05-01",
-    "m06-01",
+    "m02-04",
     "m08-04",
     "m10-01",
     "m11-03",
@@ -6569,7 +6569,7 @@
     "m12-02",
     "m12-03",
     "m07-01",
-    "m02-04",
+    "m06-01",
     "m12-01",
     "m06-04",
     "m11-01",
@@ -6588,7 +6588,7 @@
     "m11-01",
     "m06-04",
     "m12-01",
-    "m02-04",
+    "m06-01",
     "m07-01"
    ],
    "aiPlan": [
@@ -6635,24 +6635,24 @@
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 5040,
     "uniqueStates": 603,
-    "aiWin": 5028,
-    "userWin": 12,
+    "aiWin": 5040,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 6,
     "playerPeakPi": 5,
     "aiBaseRange": [
-     9,
+     8,
      14
     ],
     "aiFinalPtsRange": [
-     36,
+     32,
      120
     ],
     "aiGoRange": [
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -6742,10 +6742,10 @@
     "m10-02",
     "m11-04",
     "m12-04",
-    "m09-04",
-    "m12-01",
-    "m11-01",
     "m04-04",
+    "m09-04",
+    "m11-01",
+    "m12-01",
     "m11-03",
     "m10-04",
     "m08-02",
@@ -6756,10 +6756,10 @@
     "m08-02",
     "m10-04",
     "m11-03",
-    "m04-04",
-    "m11-01",
     "m12-01",
-    "m09-04"
+    "m11-01",
+    "m09-04",
+    "m04-04"
    ],
    "aiPlan": [
     {
@@ -6799,26 +6799,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 5028,
-    "uniqueStates": 723,
-    "aiWin": 5016,
-    "userWin": 12,
+    "leaves": 5040,
+    "uniqueStates": 647,
+    "aiWin": 5040,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 5,
-    "playerPeakPi": 7,
+    "playerPeakPi": 5,
     "aiBaseRange": [
      7,
-     7
+     12
     ],
     "aiFinalPtsRange": [
      14,
-     28
+     48
     ],
     "aiGoRange": [
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -6894,7 +6894,7 @@
     "m06-04"
    ],
    "deck": [
-    "m01-04",
+    "m06-01",
     "m03-03",
     "m05-01",
     "m07-01",
@@ -6907,7 +6907,7 @@
     "m12-02",
     "m12-03",
     "m12-04",
-    "m06-01",
+    "m01-04",
     "m11-02",
     "m04-02",
     "m09-04",
@@ -6926,7 +6926,7 @@
     "m09-04",
     "m04-02",
     "m11-02",
-    "m06-01",
+    "m01-04",
     "m12-04"
    ],
    "aiPlan": [
@@ -6968,8 +6968,8 @@
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 5040,
     "uniqueStates": 538,
-    "aiWin": 5008,
-    "userWin": 32,
+    "aiWin": 5040,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 5,
     "playerPeakPi": 4,
@@ -6985,7 +6985,7 @@
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -7061,7 +7061,7 @@
     "m02-03"
    ],
    "deck": [
-    "bonus1",
+    "m02-04",
     "bonus2",
     "m02-02",
     "m03-02",
@@ -7080,14 +7080,14 @@
     "m09-02",
     "m08-04",
     "m07-03",
-    "m02-04",
+    "bonus1",
     "m05-03",
     "m11-03"
    ],
    "drawOrder": [
     "m11-03",
     "m05-03",
-    "m02-04",
+    "bonus1",
     "m07-03",
     "m08-04",
     "m09-02",
@@ -7133,25 +7133,25 @@
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 5040,
-    "uniqueStates": 442,
-    "aiWin": 5032,
-    "userWin": 8,
+    "uniqueStates": 460,
+    "aiWin": 5040,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 4,
     "playerPeakPi": 9,
     "aiBaseRange": [
-     8,
-     9
+     7,
+     12
     ],
     "aiFinalPtsRange": [
-     16,
-     36
+     14,
+     48
     ],
     "aiGoRange": [
      0,
      0
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -7398,7 +7398,7 @@
     "m06-03"
    ],
    "deck": [
-    "m01-02",
+    "m04-04",
     "m03-02",
     "m05-01",
     "m06-01",
@@ -7410,7 +7410,7 @@
     "m11-03",
     "m11-04",
     "m10-04",
-    "m04-04",
+    "m01-02",
     "m12-02",
     "m03-03",
     "m10-03",
@@ -7431,7 +7431,7 @@
     "m10-03",
     "m03-03",
     "m12-02",
-    "m04-04",
+    "m01-02",
     "m10-04"
    ],
    "aiPlan": [
@@ -7483,24 +7483,24 @@
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 5600,
     "uniqueStates": 573,
-    "aiWin": 5592,
-    "userWin": 8,
+    "aiWin": 5600,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 5,
     "playerPeakPi": 8,
     "aiBaseRange": [
-     9,
-     16
+     10,
+     14
     ],
     "aiFinalPtsRange": [
-     80,
-     272
+     88,
+     240
     ],
     "aiGoRange": [
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -7587,8 +7587,8 @@
     "m11-04",
     "m12-03",
     "m11-03",
-    "m03-04",
     "m06-04",
+    "m03-04",
     "m02-04",
     "m07-04",
     "m05-03",
@@ -7609,8 +7609,8 @@
     "m05-03",
     "m07-04",
     "m02-04",
-    "m06-04",
     "m03-04",
+    "m06-04",
     "m11-03"
    ],
    "aiPlan": [
@@ -7661,25 +7661,25 @@
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
     "leaves": 32928,
-    "uniqueStates": 2831,
-    "aiWin": 32864,
-    "userWin": 64,
+    "uniqueStates": 2714,
+    "aiWin": 32928,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 6,
     "playerPeakPi": 10,
     "aiBaseRange": [
-     8,
-     12
+     9,
+     15
     ],
     "aiFinalPtsRange": [
-     18,
-     52
+     20,
+     128
     ],
     "aiGoRange": [
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -7767,28 +7767,28 @@
     "m10-04",
     "m12-02",
     "m12-03",
-    "m09-02",
     "m07-04",
-    "m02-04",
+    "m09-02",
+    "m10-03",
     "m05-04",
     "m09-04",
     "m04-04",
     "m02-02",
-    "m10-03",
+    "m02-04",
     "m03-04",
     "m06-03"
    ],
    "drawOrder": [
     "m06-03",
     "m03-04",
-    "m10-03",
+    "m02-04",
     "m02-02",
     "m04-04",
     "m09-04",
     "m05-04",
-    "m02-04",
-    "m07-04",
-    "m09-02"
+    "m10-03",
+    "m09-02",
+    "m07-04"
    ],
    "aiPlan": [
     {
@@ -7833,26 +7833,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 30200,
-    "uniqueStates": 3144,
-    "aiWin": 30072,
-    "userWin": 128,
+    "leaves": 30240,
+    "uniqueStates": 2048,
+    "aiWin": 30240,
+    "userWin": 0,
     "draw": 0,
     "playerPeakScore": 4,
-    "playerPeakPi": 9,
+    "playerPeakPi": 7,
     "aiBaseRange": [
      16,
-     20
+     23
     ],
     "aiFinalPtsRange": [
-     64,
-     168
+     128,
+     192
     ],
     "aiGoRange": [
      0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -7881,9 +7881,7 @@
    }
   }
  ]
-};
-
-  /* 1~4단계를 골고루 섞은 대표 레퍼토리 5종(5연승 복수 난입에서 순환 출격) */
+};  /* 1~4단계를 골고루 섞은 대표 레퍼토리 5종(5연승 복수 난입에서 순환 출격) */
   var REPERTOIRE = [1, 4, 5, 8, 10];
 
   function pool(first) { return first === 'ai' ? DATA.aiFirst : DATA.playerFirst; }

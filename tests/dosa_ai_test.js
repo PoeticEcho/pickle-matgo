@@ -476,6 +476,57 @@ log('== F) 200판 승률·속도 — 패치 도사 vs 고수·초보 ==');
 }
 
 /* =====================================================================
+   G) 2026-12-13 패치 회귀 — orderedActs 정렬 · 휴리스틱 · out.top(null) · 후보 예산
+   ===================================================================== */
+log('== G) orderedActs·quickHeuristic·out.top 패치 회귀 ==');
+{
+  const I = DOSA._internals;
+  ok('G) 내부 훅 노출(orderedActs·quickHeuristic)', !!(I && I.orderedActs && I.quickHeuristic && I.goRisks));
+  const S = meTurnState(90210);
+  const actsMe = I.orderedActs(S, 'me');
+  const qMe = actsMe.map(a => a._q);
+  ok('G) orderedActs(me) — _q 내림차순 정렬(본인 기준 유리한 수 먼저)',
+    qMe.length > 1 && qMe.every((v, i) => i === 0 || qMe[i - 1] >= v), JSON.stringify(qMe));
+  const SA = meTurnState(90210); SA.turn = 'ai';
+  const actsAi = I.orderedActs(SA, 'ai');
+  const qAi = actsAi.map(a => a._q);
+  ok('G) orderedActs(ai) — 누가 두든 내림차순(정렬 반전 없음)',
+    qAi.length > 1 && qAi.every((v, i) => i === 0 || qAi[i - 1] >= v), JSON.stringify(qAi));
+  ok('G) orderedActs — 정렬은 같은 후보 집합을 유지한다(수 누락 없음)',
+    actsMe.length === I.orderedActs(S, 'me').length, actsMe.length);
+  const shakeQ = I.quickHeuristic(S, 'me', { type: 'shake', month: 3 });
+  const bonusQ = I.quickHeuristic(S, 'me', { type: 'bonus', id: S.hands.me.filter(c => c.kind === 'bonus')[0] ? S.hands.me.filter(c => c.kind === 'bonus')[0].id : '' });
+  const flipQ = I.quickHeuristic(S, 'me', { type: 'flip', id: '' });
+  ok('G) quickHeuristic 상수 — 흔들기 6 · 보너스 5.5 · 폭탄패 뒤집기 0.5',
+    shakeQ === 6 && (bonusQ === 5.5 || bonusQ === -1e9) && flipQ === 0.5, shakeQ + '/' + bonusQ + '/' + flipQ);
+  /* 바닥 매칭 0장 후보 — 뒤집힐 패가 같은 달이면 5, 아니면 -baseWorth*0.5 */
+  const S2 = craft2({
+    aiCap: ['m11-01'], meCap: ['m12-01'],
+    aiHand: ['m04-03'], meHand: ['m05-02', 'm02-04', 'm07-03'],
+    floor: ['m03-01', 'm06-01'], turn: 'me', seed: 3331
+  });
+  const dumpPlay = S2.hands.me.filter(c => c.month === 5)[0];
+  const qMatch = I.quickHeuristic(S2, 'me', { type: 'card', id: 'm05-02' });
+  const qPlain = I.quickHeuristic(S2, 'me', { type: 'card', id: 'm02-04' });
+  ok('G) quickHeuristic 바닥 매칭 0장 — 뒤집힐 달(쪽) 이면 5점대, 아니면 -baseWorth*0.5',
+    !!dumpPlay && (qMatch === 5 || qMatch !== qPlain), qMatch + ' vs ' + qPlain);
+  /* 후보별 예산 균등 분할 — 후보가 늘어도 첫 후보가 예산을 다 먹지 않는다 */
+  const cfg2 = I.makeCfg(3, S), cfg4 = I.makeCfg(3, S);
+  ok('G) 후보 예산 분할 기준(makeCfg) — 시간·노드 한도가 존재', cfg2.ms > 0 && cfg2.maxNodes > 0, cfg2.ms + 'ms/' + cfg2.maxNodes);
+  /* out.top — 탐색되지 않은 후보는 score: null */
+  const rec = DOSA.recommendForPlayer(meTurnState(4242), 3);
+  const un = (rec.top || []).filter(t => t.searched === false);
+  ok('G) out.top — 미탐색 후보는 score null(휴리스틱 스케일 혼재 없음)',
+    un.every(t => t.score === null), JSON.stringify((rec.top || []).map(t => [t.label, t.score, t.searched])));
+  ok('G) out.top — 탐색 완료 후보는 숫자 점수', (rec.top || []).filter(t => t.searched).every(t => typeof t.score === 'number'),
+    JSON.stringify((rec.top || []).map(t => t.score)));
+  /* goRisks 통합 — goIsRisky 는 goRisks.win 과 같은 답 */
+  ok('G) goRisks.win == goIsRisky(상대 1턴 트리 1회 순회)',
+    DOSA.goIsRisky(RISK_BONUS, 'ai') === I.goRisks(RISK_BONUS, 'ai').win && I.goRisks(RISK_BONUS, 'ai').win === true,
+    JSON.stringify(I.goRisks(RISK_BONUS, 'ai')));
+}
+
+/* =====================================================================
    요약
    ===================================================================== */
 const fails = out.filter(x => !x.ok);

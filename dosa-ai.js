@@ -442,7 +442,7 @@
     if (!la) return [];
     var acts = [];
     if (la.flipOnly) {
-      acts.push({ type: 'flip', id: la.bombIds[0] });   /* 폭탄 패는 동치 — 한 장만 */
+      if (la.bombIds && la.bombIds.length) acts.push({ type: 'flip', id: la.bombIds[0] });   /* 폭탄 패는 동치 — 한 장만 */
       return acts;
     }
     var passOnly = !!la.pass && !(la.cards && la.cards.length);
@@ -469,30 +469,46 @@
     });
     return acts;
   }
-  /* 후보 정렬용 가벼운 휴리스틱 — 상태 복제 없이 지금 보이는 것만 본다(지연 전개의 1차 순서) */
+  /* 다음에 뒤집힐 패(투시) — 도사는 더미 맨 위까지 본다 */
+  function topFlip(S) {
+    for (var i = (S.deck || []).length - 1; i >= 0; i--) {
+      if (S.deck[i] && !isBomb(S.deck[i]) && S.deck[i].kind !== 'bonus') return S.deck[i];
+    }
+    return null;
+  }
+  /* 후보 정렬용 가벼운 휴리스틱 — 상태 복제 없이 지금 보이는 것만 본다(지연 전개의 1차 순서)
+     값은 언제나 'p 본인 기준'(높을수록 p 에게 유리)이다. 누가 두는지와 무관하게
+     내림차순으로 정렬한다(정렬 방향 반전 버그 수정). */
   function quickHeuristic(S, p, act) {
-    if (act.type === 'shake') return 3;
-    if (act.type === 'bonus') return 2.5;
-    if (act.type === 'flip') return 0;
+    if (act.type === 'shake') return 6;
+    if (act.type === 'bonus') return 5.5;              /* 보너스 쌍피 — 같은 차례 + 상대 피 1장 강탈 */
+    if (act.type === 'flip') return 0.5;               /* 폭탄 패 뒤집기 — 손패를 지키며 한 장 회수 */
     if (act.type === 'bomb') {
       var bo = MATGO.bombChoices(S, p).filter(function (b) { return b.month === +act.month; })[0];
-      return bo && bo.type === 'bomb' ? 4 : 2;
+      return bo && bo.type === 'bomb' ? 8 : 5;         /* 폭탄(최대 4장 회수) 8 · 수류탄 5 */
     }
     var c = byId(S.hands[p], act.id);
     if (!c) return -1e9;
-    var v = MATGO.gainOf(S, p, [c]) * 2 + baseWorth(c) * 0.3;
-    if (act.pick) {
-      var pc = byId(S.floor, act.pick);
-      if (pc) v += baseWorth(pc) * 0.5;
+    /* 뻑 더미 되살리기 — 내 뻑 더미를 먹어 7점 변동이 걸리면 크게 */
+    if (S.peoks.some(function (pk) { return pk.month === c.month; })) return 7 + MATGO.gainOf(S, p, [c]) * 2;
+    var ms = S.floor.filter(function (f) { return f.month === c.month; });
+    var tgt = act.pick ? byId(S.floor, act.pick) : (ms.length === 1 ? ms[0] : null);
+    if (!ms.length) {
+      /* 바닥 매칭 0장 — 버리는 패. 뒤집을 패가 같은 달이면 쪽으로 2장 회수 */
+      var top = topFlip(S);
+      if (top && top.month === c.month) return 5;
+      return -baseWorth(c) * 0.5;                      /* 아까운 패를 먼저 버리지 않도록 */
     }
-    if (S.peoks.some(function (pk) { return pk.month === c.month; })) v += 3;   /* 뻑 더미 먹기 */
+    var v = 2 + MATGO.gainOf(S, p, tgt ? [c, tgt] : [c]) * 2;
+    if (tgt) v += baseWorth(tgt) * 0.6;
     return v;
   }
-  /* 복제 없이 후보를 휴리스틱 순으로 — 알파-베타가 일찍 컷하면 나머지는 복제하지 않는다 */
+  /* 복제 없이 후보를 휴리스틱 순으로 — 알파-베타가 일찍 컷하면 나머지는 복제하지 않는다.
+     _q 는 p 본인 기준 값이므로 p 가 누구든 내림차순(가장 유리한 수 먼저)으로 통일한다. */
   function orderedActs(S, p) {
-    var acts = enumerate(S, p), isMax = p === 'ai', i;
+    var acts = enumerate(S, p), i;
     for (i = 0; i < acts.length; i++) acts[i]._q = quickHeuristic(S, p, acts[i]);
-    acts.sort(isMax ? function (a, b) { return b._q - a._q; } : function (a, b) { return a._q - b._q; });
+    acts.sort(function (a, b) { return b._q - a._q; });
     return acts;
   }
   /* 후보 하나를 실제로 진행시킨 뒤의 값 — 깊이가 남았으면 그 너머를 search로 읽는다 */
@@ -727,8 +743,9 @@
       }
     }
     out.top = top.slice(0, 3).map(function (k) {
-      var sv = k.searched == null ? k.quick : k.searched;
-      return { label: describeAct(S, p, k.act), score: Math.round(sv * 10) / 10, act: k.act, searched: k.searched != null };
+      /* 탐색되지 않은 후보는 점수를 만들지 않는다(null) — 휴리스틱 값과
+         실제 탐색값(다른 스케일)을 섞지 않기 위해서다 */
+      return { label: describeAct(S, p, k.act), score: k.searched == null ? null : Math.round(k.searched * 10) / 10, act: k.act, searched: k.searched != null };
     });
     return out;
   }
@@ -741,46 +758,41 @@
 
   /* 리스크 0% 고/스톱 — 고를 불렀을 때 상대의 '모든' 합법 수에서 바로 7점 스톱·승리가
      가능한지 1수 앞 투시로 확인한다. 하나라도 있으면 절대 고를 부르지 않는다. */
-  /* 상대의 '그 한 차례'를 끝까지 따라가며 즉시 승리나 7점 스톱 기회를 찾는다.
+  /* 상대의 '그 한 차례' 트리를 한 번만 순회해 세 위험을 동시에 본다 —
+       win : 상대 즉시 승리(7점 스톱·총통 등) 또는 상대가 곧바로 7점 스톱할 선택지
+       bad : 판이 끝나는데 내 승리가 아님(패배·나가리)
      보너스 쌍피·흔들기처럼 같은 차례가 이어지는 수(r.ns.turn === opp)는 재귀로 끝까지 본다. */
-  function scanOppTurn(S, opp, chain) {
-    if (chain > 4) return false;
-    if (S.over) return S.winner === opp;
-    if (S.turn !== opp) return false;
+  function scanGoRisks(S, opp, me, chain, acc) {
+    if (chain > 4) return acc;
+    if (S.over) {
+      if (S.winner === opp) acc.win = true;
+      else if (S.winner !== me) acc.bad = true;
+      return acc;
+    }
+    if (S.turn !== opp) return acc;
     var acts = enumerate(S, opp);
     for (var i = 0; i < acts.length; i++) {
       var r = applyAct(S, opp, acts[i]);
       if (!r) continue;
       var ns = r.ns;
-      if (ns.over && ns.winner === opp) return true;            /* 상대 즉시 승리 */
-      if (r.goOptions) return true;                            /* 상대가 곧바로 7점 스톱 */
-      if (!ns.over && ns.turn === opp && scanOppTurn(ns, opp, chain + 1)) return true;
+      if (r.goOptions) { acc.win = true; continue; }        /* 상대가 곧바로 7점 스톱 가능 */
+      if (ns.over) {
+        if (ns.winner === opp) acc.win = true;
+        else if (ns.winner !== me) acc.bad = true;
+        continue;
+      }
+      if (ns.turn === opp) scanGoRisks(ns, opp, me, chain + 1, acc);
+      if (acc.win && acc.bad) return acc;
     }
-    return false;
+    return acc;
+  }
+  function goRisks(S, who) {
+    var t = withGo(S, who);                 /* 내가 고를 부른 뒤 상대 차례 */
+    if (t.over) return { win: false, bad: false };   /* 고 직후 끝났다면(나가리 등) 위험 계산 무의미 */
+    return scanGoRisks(t, other(who), who, 0, { win: false, bad: false });
   }
   function goIsRisky(S, who) {
-    var t = withGo(S, who);                 /* 내가 고를 부른 뒤 상대 차례 */
-    if (t.over) return false;               /* 고 직후 끝났다면(나가리 등) 위험 계산 무의미 */
-    var opp = other(who);
-    if (t.turn !== opp) return false;       /* 상대가 낼 패가 없어 내가 이어 간다 */
-    return scanOppTurn(t, opp, 0);
-  }
-  /* 고를 부른 뒤 상대 응수로 판이 끝나는데 내 승리가 아니면(패배·나가리) 그 고는 위험하다 */
-  function goEndsBadly(S, p, chain) {
-    if (chain > 4) return false;
-    if (S.over) return S.winner !== p;
-    var opp = other(p);
-    if (S.turn !== opp) return false;
-    var acts = enumerate(S, opp);
-    for (var i = 0; i < acts.length; i++) {
-      var r = applyAct(S, opp, acts[i]);
-      if (!r) continue;
-      var ns = r.ns;
-      if (ns.over) { if (ns.winner !== p) return true; continue; }
-      if (r.goOptions) continue;              /* 상대가 고를 부를 수 있다 — 아직 끝난 게 아니다 */
-      if (ns.turn === opp && goEndsBadly(ns, p, chain + 1)) return true;
-    }
-    return false;
+    return goRisks(S, who).win;
   }
   /* 고/스톱 — 스톱은 '지금 확정 승리'. 고는 그 승리를 미루고 더 크게 벌 때만 부른다.
      · 리스크 0%: 고를 부르면 상대의 모든 합법 수에서 즉시 7점 스톱·승리가 가능한지
@@ -795,7 +807,9 @@
     if (d.total < 7) return 'stop';
     if (S.go[p] > 0 && d.total <= S.scoreAtGo[p]) return 'stop';   /* 고 후 점수 그대로 — 스톱도 못 함 */
     if (!MATGO.hasPlayable(S, p)) return 'stop';                  /* 낼 패도, 뒤집을 폭탄 패도 없다 — 자동 스톱 */
-    if (goIsRisky(S, p)) return 'stop';                           /* 상대가 한 턴에 즉사시킬 수 있다 — 무조건 */
+    /* 상대 1턴 트리를 한 번만 순회해 즉시 승·7점 스톱·나가리 위험을 함께 본다 */
+    var risk = goRisks(S, p);
+    if (risk.win) return 'stop';                                  /* 상대가 한 턴에 즉사시킬 수 있다 — 무조건 */
 
     var stopVal = stopValueOf(S, p);
     var goState = withGo(S, p);
@@ -806,7 +820,7 @@
       return (isMax ? tv0 > stopVal : tv0 < stopVal) ? 'go' : 'stop';
     }
     /* 고 분기에서 상대 응수로 패배(−BIG)·나가리(0)가 날 수 있으면 스톱 */
-    if (goEndsBadly(goState, p, 0)) return 'stop';
+    if (risk.bad) return 'stop';
 
     /* 실제 수읽기로 비교 — 안전하게 더 벌 수 있을 때만 고 */
     var cfg = makeCfg(lv, S);
@@ -815,20 +829,32 @@
     return better ? 'go' : 'stop';
   }
 
+  /* 후보를 여럿 비교할 때는 예산을 후보 수로 나눠 똑같이 준다 —
+     먼저 읽은 후보가 시간·노드를 다 써 버려 뒤 후보가 얕게 읽히는 불공평을 막는다 */
+  function splitCfg(level, S, n) {
+    var cfg = makeCfg(level, S);
+    var k = Math.max(1, n || 1);
+    if (k > 1) {
+      cfg.ms = Math.max(15, Math.round(cfg.ms / k));
+      cfg.maxNodes = Math.max(300, Math.round(cfg.maxNodes / k));
+    }
+    cfg.deadline = now() + cfg.ms;
+    return cfg;
+  }
+
   function choosePick(S, who, cands, level) {
     if (!cands || !cands.length) return null;
     if (cands.length === 1) return cands[0];
     var lv = normLevel(level);
     var p = who || (S.pending ? S.pending.p : S.turn) || 'ai';
     if (lv < 2) return pickByGain(S, p, cands);      /* 1수 — 투시 휴리스틱 */
-    var cfg = makeCfg(lv, S);
     var isMax = p === 'ai';
     var order = cands.slice().sort(function (a, b) {
       return (MATGO.gainOf(S, p, [b]) * 3 + baseWorth(b)) - (MATGO.gainOf(S, p, [a]) * 3 + baseWorth(a));
     });
     var best = order[0], bestV = null;
     for (var i = 0; i < order.length; i++) {
-      if (budgetOut(cfg)) break;
+      var cfg = splitCfg(lv, S, order.length);      /* 후보마다 같은 예산 */
       var t = cloneState(S);
       MATGO.resolvePick(t, order[i].id);
       if (!t.over) clearPendings(t);        /* 뒤진 패로 국진이 들어왔으면 여기서 해소 — 양쪽을 gukjinBest로 견준다 */
@@ -845,11 +871,11 @@
     var greedy = gukjinBest(S, p);
     /* 1수는 동점 처리만, 3수·전수는 두 선택을 실제로 진행시켜 search로 비교한다 */
     if (lv < 2 || !S || !S.pending || S.pending.kind !== 'gukjin') return greedy;
-    var cfg = makeCfg(lv, S);
-    cfg.ms = Math.min(cfg.ms, 300);                  /* 국진 한 수 — 시간 안전장치 */
-    cfg.deadline = now() + cfg.ms;
     var isMax = p === 'ai', best = greedy, bestV = null;
     ['double', 'yeol'].forEach(function (mode) {
+      var cfg = splitCfg(lv, S, 2);                  /* 열끗/쌍피 — 반반씩 같은 예산 */
+      cfg.ms = Math.min(cfg.ms, 150);                 /* 국진 한 수 — 시간 안전장치 */
+      cfg.deadline = now() + cfg.ms;
       var t = cloneState(S);
       MATGO.resolveGukjin(t, mode);
       var v;
@@ -884,6 +910,13 @@
     chooseChongtong: chooseChongtong,
     recommendForPlayer: recommendForPlayer,
     goIsRisky: goIsRisky,
-    describeAct: describeAct
+    describeAct: describeAct,
+    /* 시험용 내부 훅 — 정렬·휴리스틱 회귀 검증(tests/dosa_ai_test.js)에서만 쓴다 */
+    _internals: {
+      orderedActs: orderedActs,
+      quickHeuristic: quickHeuristic,
+      goRisks: goRisks,
+      makeCfg: makeCfg
+    }
   };
 });

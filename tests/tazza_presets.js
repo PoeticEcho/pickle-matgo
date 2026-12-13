@@ -9,7 +9,9 @@
        (보스 2종은 고 사다리까지 밟는 설계상 유저가 끊는 라인이 있을 수 있다 — 수치로 보고)
      · 20탄은 각본을 접지 않고(lockScript) 원본 aiGoPolicy(goCall:'peak')로 끝까지 밟은 뒤의
        전수 DFS 실측치를 각 프리셋의 engineProof 에 기록해 두었다 — 이 파일은 그 수치를 그대로
-       재현하는지 대조한다(리프 수·유저 승·무·유저 최고점). 유저 승 0 인 탄만 '필승'이다.
+       재현하는지 대조한다(리프 수·유저 승·무·유저 최고점). 2026-12-13 재잠금(B안) 이후 **20종 전부
+       유저 승 0 · 무 0(필승)** 이다 — 3뻑 즉시 승리·자뻑 2장 강탈·수류탄 2+2·보너스 피 강탈·
+       보너스/폭탄/국진 분기를 모두 포함한 전수 탐색이다.
      · 20탄 전체는 무거우므로 300초 제한 안에서 --only= 로 나눠 돌린다(예: --only=tan-0 / --only=tan-1).
      · 같은 국면은 한 번만 계산한다(상태 메모) — 순서만 다른 같은 판을 다시 풀지 않는다.
      · 매 단계 50장 보존 불변식(보너스 쌍피 포함)을 함께 확인한다.
@@ -29,20 +31,37 @@ const out = [];
 const ok = (name, cond, detail) => { out.push({ name, ok: !!cond, detail: detail === undefined ? '' : String(detail) }); };
 const other = p => (p === 'me' ? 'ai' : 'me');
 
-/* ---------------- 상태 복제 ---------------- */
-function cloneVal(v) {
-  if (!v || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map(cloneVal);
-  const o = {};
-  for (const k in v) o[k] = cloneVal(v[k]);
-  return o;
-}
+/* ---------------- 상태 복제 --------------
+   카드 객체의 동일성을 지키는 Map 복제(dosa-ai.js 와 같은 방식).
+   JSON 복제처럼 카드를 새 객체로 복사하면 pending.cards 와 바닥이 다른 객체가 되어
+   resolvePick/resolveGukjin 이 엉뚱한 패를 움직인다(그래서 엔진도 id 로 찾게 고쳤다). */
 function cloneS(S) {
+  const cm = new Map();
+  function cc(c) {
+    if (!c || typeof c !== 'object') return c;
+    const x = cm.get(c);
+    if (x) return x;
+    const y = {};
+    for (const k in c) y[k] = c[k];
+    cm.set(c, y);
+    return y;
+  }
+  function cs(list) { return (list || []).map(cc); }
   const o = {};
   for (const k in S) {
-    if (k === 'preset') { o[k] = S[k]; continue; }        /* 프리셋 정의는 공유(읽기 전용) */
+    const v = S[k];
+    if (k === 'preset') { o[k] = v; continue; }        /* 프리셋 정의는 공유(읽기 전용) */
     if (k === 'log') { o[k] = []; continue; }
-    o[k] = cloneVal(S[k]);
+    if (k === 'deck' || k === 'floor') { o[k] = cs(v); continue; }
+    if (k === 'hands' || k === 'captured') { o[k] = { me: cs(v && v.me), ai: cs(v && v.ai) }; continue; }
+    if (k === 'peoks') { o[k] = (v || []).map(pk => Object.assign({}, pk, { cards: cs(pk.cards) })); continue; }
+    if (k === 'pending') {
+      o[k] = v ? Object.assign({}, v, { cards: cs(v.cards), flipCard: cc(v.flipCard) }) : v;
+      continue;
+    }
+    if (Array.isArray(v)) { o[k] = v.slice(); continue; }
+    if (v && typeof v === 'object') { o[k] = Object.assign({}, v); continue; }
+    o[k] = v;
   }
   return o;
 }
@@ -66,8 +85,11 @@ function stateKey(S) {
   return [
     S.turn, S.turnNo, S.over ? 'O' + S.overReason + S.winner : '',
     S.presetIdx, S.presetBonusDone ? 1 : 0, S.presetShakeDone ? 1 : 0, S.presetMoveDone ? 1 : 0,
+    S.presetOffScript ? 1 : 0, S.presetGoDue || 0, S.presetGoMark || 0,
+    S.presetLastStep ? (S.presetLastStep.turn || 0) : 0,
     S.presetActiveStep ? (S.presetActiveStep.turn || 0) : 0,
     S.go.me, S.go.ai, S.scoreAtGo.me, S.scoreAtGo.ai, S.played.me, S.played.ai,
+    S.peokPts.me, S.peokPts.ai, S.ttadakPts.me, S.ttadakPts.ai,
     S.ttadakDone ? 1 : 0, S.peokCount.me, S.peokCount.ai, (S.peokStack.me || 0) + '/' + (S.peokStack.ai || 0),
     S.shakeN.me, S.shakeN.ai, S.bombN.me, S.bombN.ai,
     (S.shaken.me || []).join('+'), (S.shaken.ai || []).join('+'), (S.held.me || []).join('+'), (S.held.ai || []).join('+'),
@@ -84,7 +106,7 @@ function aiGoStop(S) {
   if (d.total < 7) return;
   const canGo = !(S.go.ai > 0 && d.total <= S.scoreAtGo.ai);
   if (!canGo) return;
-  const choice = !MATGO.realCount(S, 'ai') ? 'stop' : MATGO.aiGoStop(S, 'ai');
+  const choice = !MATGO.hasPlayable(S, 'ai') ? 'stop' : MATGO.aiGoStop(S, 'ai');
   if (choice === 'go') { S.go.ai++; S.scoreAtGo.ai = d.total; }
   else {
     S.over = true; S.overReason = 'stop'; S.winner = 'ai';
@@ -115,6 +137,8 @@ function userActions(S) {
   });
   (a.shake || []).forEach(m => acts.push({ type: 'shake', month: m }));
   (a.bomb || []).forEach(b => acts.push({ type: 'bomb', month: b.month }));
+  /* 손패가 남아 있어도 폭탄 패로 더미를 뒤집는 수가 열려 있다 — 후보에서 빠지면 안 된다 */
+  if (a.bombIds && a.bombIds.length) acts.push({ type: 'flip', id: a.bombIds[0] });
   return acts;
 }
 
@@ -266,9 +290,12 @@ function afterUserAction(S, st, ctx, depth, ended) {
   if (st.pending) return branchPending(S, ctx, depth);
   if (!ended) return visit(S, ctx, depth);
   const d = MATGO.scoreDetail(S.captured.me);
-  if (d.total >= 7) {
+  /* 고를 부른 뒤 점수가 그대로면 스톱할 수 없다(불법 스톱) — 그때는 차례만 넘긴다.
+     마지막 손패(낼 패·뒤집을 폭탄 패 없음)도 고를 부를 수 없다(자동 스톱). */
+  const goBlocked = S.go.me > 0 && d.total <= S.scoreAtGo.me;
+  if (d.total >= 7 && !goBlocked) {
     const acc = newStats();
-    const canGo = !(S.go.me > 0 && d.total <= S.scoreAtGo.me);
+    const canGo = canAct(S, 'me');
     if (canGo) {
       const Sg = cloneS(S);
       Sg.go.me++; Sg.scoreAtGo.me = d.total; Sg.turn = 'ai';
@@ -364,11 +391,11 @@ function afterUserAction(S, st, ctx, depth, ended) {
   });
   ok('20탄: 초기 바닥 뻑 0개 · 8/10/10/22 · 50장 · 첫 뒤집기 = drawOrder[0] · 선공·국진 모드', tanBad.length === 0, tanBad.slice(0, 8).join(' '));
   const proven = TAZZA.tansProven();
-  ok('20탄: 전수 DFS 실측 판정 — 유저 승 0 필승 4종(tan-05·07·09·17) · 반격 16종', proven.length === 4 &&
-    proven.map(x => x.id).sort().join(',') === 'tan-05-godori-unrequited,tan-07-nade-and-bomb,tan-09-shake-bluff-real,tan-17-quiet-storm-comeback' &&
-    TAZZA.tans.every(P => /필승|반격 라인/.test(P.engineProof.verdict)) &&
+  ok('20탄: 전수 DFS 실측 판정 — 20종 전부 필승(유저 승 0 · 무 0)', proven.length === 20 &&
+    TAZZA.tans.every(P => P.engineProof.verdict === '필승') &&
+    TAZZA.tans.every(P => P.engineProof.userWin === 0 && P.engineProof.draw === 0) &&
     TAZZA.tans.every(P => P.engineProof.method === 'scriptlocked_exhaustive_dfs'),
-    proven.map(x => x.id).join(',') + ' / ' + TAZZA.tans.map(P => P.engineProof.userWin).join(','));
+    proven.length + ' / ' + TAZZA.tans.map(P => P.engineProof.userWin).join(','));
   ok('20탄: 원본 sourceProof 보존 · 시즌1 10종 + 시즌2 10종 · 제N탄 번호', TAZZA.tans.filter(P => P.season === 's1').length === 10 &&
     TAZZA.tans.filter(P => P.season === 's2').length === 10 &&
     TAZZA.tans.every(P => P.sourceProof && P.sourceProof.method === 'exhaustive_state_space_dfs') &&

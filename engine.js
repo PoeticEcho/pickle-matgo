@@ -511,8 +511,12 @@
     var out = { pass: false, cards: [], bonus: [], bombIds: [], shake: [], bomb: [], hand: hand.length, flipOnly: false };
     /* 폭탄 패로 더미만 뒤집는 수는 언제나 가능하지만, 일반 손패가 남아 있으면 강제가 아니다.
        (한게임 신맞고: 폭탄 패를 쓴 차례에도 손패를 낼 수 있고, 손패가 없을 때만 뒤집기 전용) */
-    out.bombIds = bombs.map(function (c) { return c.id; });
-    if (!realCount(S, p) && bombs.length) { out.flipOnly = true; return out; }
+    out.bombIds = S.deck.length > 0 ? bombs.map(function (c) { return c.id; }) : [];
+    if (!realCount(S, p) && bombs.length) {
+      /* 더미가 비었으면 폭탄 패로 뒤집을 수도 없다 — 낼 수 있는 수 없음(hasPlayable 과 일치) */
+      if (!out.bombIds.length) { out.pass = true; out.stuck = true; return out; }
+      out.flipOnly = true; return out;
+    }
     if (!hand.length) { out.pass = true; out.stuck = true; return out; }
     hand.forEach(function (c) {
       if (isBonus(c)) out.bonus.push(c.id);
@@ -964,21 +968,27 @@
     return st;
   }
 
-  /* 뒤집은 패가 바닥 두 장과 맞아 하나를 골라야 할 때 이어서 처리 */
+  /* 뒤집은 패가 바닥 두 장과 맞아 하나를 골라야 할 때 이어서 처리
+     상태를 JSON 복제해도 깨지지 않도록 카드는 반드시 id로 찾아 움직인다
+     (pending.cards 와 바닥은 같은 카드를 가리키는 경우가 있다). */
   function resolvePick(S, id) {
     var pend = S.pending;
     var st = { events: [], p: pend ? pend.p : null, auto: null, endTurn: false, pending: null, tookFloor: false, madePeok: false, stoleThisTurn: false, sweptThisTurn: false };
     if (!pend || pend.kind !== 'pickFlip') return st;
     S.pending = null;
-    var ch = pend.cards[0];
-    for (var i = 0; i < pend.cards.length; i++) if (pend.cards[i].id === id) ch = pend.cards[i];
     var card = pend.flipCard;
-    remove(S.floor, ch);
+    var ch = null;
+    for (var i = 0; i < pend.cards.length; i++) if (pend.cards[i].id === id) ch = pend.cards[i];
+    if (!ch && pend.cards.length) ch = pend.cards[0];
+    if (!ch) ch = byId(S.floor, id);
+    if (!ch) return st;                                  /* 고를 패가 없다 — 불법 호출 방어 */
+    var onFloor = byId(S.floor, ch.id) || ch;
+    remove(S.floor, onFloor);
     S.captured[pend.p].push(card);
-    S.captured[pend.p].push(ch);
+    S.captured[pend.p].push(onFloor);
     st.tookFloor = true;
     move(st.events, card, 'cap', pend.p, { fromDeck: true });
-    move(st.events, ch, 'cap', pend.p);
+    move(st.events, onFloor, 'cap', pend.p);
     finishTurn(S, pend.p, st);
     return withGukjin(S, pend.p, st);   /* 고른 뒤에 국진이 들어왔으면 다시 선택 대기 */
   }
@@ -1038,9 +1048,16 @@
     var st = { events: [], p: pend ? pend.p : null, auto: null, endTurn: false, pending: null, tookFloor: false, madePeok: false, stoleThisTurn: false, sweptThisTurn: false, gukjin: null };
     if (!pend || pend.kind !== 'gukjin') return st;
     S.pending = null;
-    var p = pend.p, c = pend.cards[0];
+    var p = pend.p;
     var m = mode === 'double' ? 'double' : 'yeol';
+    /* JSON 복제 상태에서는 pend.cards[0] 이 먹은 패 배열의 카드와 다른 객체일 수 있다.
+       그래서 id로 먹은 패 쪽 카드를 찾아 gukjinAs 를 함께 동기화한다. */
+    var pendCard = pend.cards && pend.cards[0];
+    var capCard = pendCard ? byId(S.captured[p], pendCard.id) : null;
+    var c = capCard || pendCard;
+    if (!c) return st;
     c.gukjinAs = m;
+    if (pendCard && capCard && pendCard !== capCard) pendCard.gukjinAs = m;
     if (S.gukjinMode) S.gukjinMode[p] = m;
     var d = scoreDetail(S.captured[p]);
     st.gukjin = { p: p, card: c, mode: m, total: d.total, pi: d.pi, yeol: d.yeol.length };
@@ -1145,9 +1162,22 @@
     var yd = scoreDetail(S.captured[p]);                /* 국진을 쌍피로 뺀 열끗 수 */
     c.gukjinAs = before || null;
     var yeolN = yd.yeol.length + 1;                     /* 국진을 열끗으로 쓸 때의 열끗 수 */
+    /* 공개 정보만으로 센다 — 더미는 보지 않는다(공정 AI 원칙). 남은 열끗을
+       아직 안 뒤집힌 더미 비율만큼 기대값으로 잡는다: (국진 제외 전체 8장 − 보이는 열끗) × deckRatio × 0.5 */
+    var seenYeol = 0;
+    var countYeol = function (list) {
+      (list || []).forEach(function (x) {
+        if (x && x.kind === 'yeol' && x.month && !isGukjin(x)) seenYeol++;
+      });
+    };
+    countYeol(S.hands[p]); countYeol(S.floor);
+    countYeol(S.captured.me); countYeol(S.captured.ai);
+    (S.peoks || []).forEach(function (pk) { countYeol(pk.cards); });
+    var unkYeol = Math.max(0, 8 - seenYeol);            /* 국진을 뺀 열끗은 전부 8장 */
+    var totalCards = (S.bonusOn === false) ? 48 : 50;   /* 보너스 쌍피 2장을 뺀 기본 패 구성 */
+    var deckRatio = Math.max(0, Math.min(1, (S.deck ? S.deck.length : 0) / totalCards));
     var reach = realCards(S.hands[p]).filter(function (x) { return x.kind === 'yeol' && x.month && !isGukjin(x); }).length +
-      S.deck.filter(function (x) { return x.kind === 'yeol' && x.month && !isGukjin(x); }).length * 0.5 +
-      S.floor.filter(function (x) { return x.kind === 'yeol' && x.month && !isGukjin(x); }).length * 0.7;
+      unkYeol * deckRatio * 0.5;
     if (yeolN >= 5 || yeolN + reach >= 7) return 'yeol';
     return 'double';
   }

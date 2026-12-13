@@ -583,6 +583,102 @@ function onlyCard(S, p, keepId) {
   })());
 })();
 
+/* ---------- ⑩ 2026-12-13 패치 회귀 — 공정 AI 덱 미열람 · 빈 더미 폭탄패 · JSON 복제 안전성 ---------- */
+(function () {
+  function takeTo(S, id, target) {
+    const zones = [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(pk => pk.cards));
+    for (const z of zones) { const i = z.findIndex(c => c && c.id === id); if (i >= 0) { const c = z.splice(i, 1)[0]; target.push(c); return c; } }
+    return null;
+  }
+  function cardTotal(S) {
+    let n = S.deck.length + S.floor.length + S.captured.me.length + S.captured.ai.length +
+      S.hands.me.filter(c => c.kind !== 'bomb').length + S.hands.ai.filter(c => c.kind !== 'bomb').length;
+    S.peoks.forEach(pk => { n += pk.cards.length; });
+    if (S.pending && S.pending.flipCard) n += 1;
+    return n;
+  }
+
+  /* ① aiGukjinMode — 공정 AI는 S.deck 순서·내용을 보지 않는다 */
+  ok('aiGukjinMode: 덱 순서·내용에 무관(공정 AI 덱 미열람) — 3?국진 열끗 계산', (() => {
+    const G = fresh();
+    takeTo(G, 'm09-01', G.captured.me).gukjinAs = null;
+    G.over = false; G.pending = null; G.winner = null;
+    const base = MATGO.aiGukjinMode(G, 'me');
+    const rev = Object.assign({}, G, { deck: G.deck.slice().reverse() });
+    const shuffled = Object.assign({}, G, { deck: G.deck.slice().sort((a, b) => (a.id > b.id ? 1 : -1)) });
+    const swapped = G.deck.slice();
+    /* 열끗을 한 장만 뒤집어도 답이 바뀌지 않아야 한다 — 남은 열끗을 모두 덱 안쪽에 묻어 본다 */
+    const rest = swapped.filter(c => c.kind === 'yeol');
+    const buried = swapped.filter(c => c.kind !== 'yeol').concat(rest.slice(0, 1), rest.slice(1));
+    const buried2 = Object.assign({}, G, { deck: buried.reverse() });
+    return base === MATGO.aiGukjinMode(rev, 'me') && base === MATGO.aiGukjinMode(shuffled, 'me') && base === MATGO.aiGukjinMode(buried2, 'me');
+  })());
+
+  /* ② 빈 더미 폭탄패 — bombIds 는 hasPlayable 과 일치 */
+  ok('legalActions: 폭탄 패만 있고 더미 0장 — flipOnly false · bombIds 0 · pass', (() => {
+    const L = fresh();
+    L.hands.me.splice(0).forEach(c => L.deck.push(c));
+    L.hands.me.push({ id: 'bxT7', month: 0, kind: 'bomb', tti: null, art: null });
+    L.deck = [];
+    L.turn = 'me'; L.pending = null; L.over = false;
+    const a = MATGO.legalActions(L, 'me');
+    return !!a && a.flipOnly === false && a.bombIds.length === 0 && a.pass === true &&
+      MATGO.hasPlayable(L, 'me') === false;
+  })());
+
+  /* ③ resolvePick — JSON 복제 상태에서도 id 로 바닥패를 찾아 움직인다 */
+  ok('resolvePick: JSON.parse(JSON.stringify(S)) 복제본에서도 안전 — 바닥 1장 제거 · 2장 회수', (() => {
+    const P = fresh();
+    const a5 = takeTo(P, 'm05-02', P.floor);       /* 바닥에 5월 두 장 */
+    const b5 = takeTo(P, 'm05-03', P.floor);
+    const flipc = takeTo(P, 'm12-04', []);          /* 뒤집힌 패 — 더미에서 떼어 대기 상태로 */
+    if (!a5 || !b5 || !flipc) return false;
+    P.pending = { p: 'me', kind: 'pickFlip', month: 5, cards: [a5, b5], flipCard: flipc };
+    P.turn = 'me'; P.over = false;
+    const C = JSON.parse(JSON.stringify(P));        /* 카드 객체 동일성이 사라진 복제본 */
+    if (C.pending.cards[0] === C.floor.find(f => f.id === C.pending.cards[0].id)) return false;   /* 동일성 없음 확인 */
+    const f0 = C.floor.length, c0 = C.captured.me.length;
+    const st = MATGO.resolvePick(C, C.pending.cards[1].id);
+    const picked = C.captured.me.filter(c => c.id === 'm05-03').length;
+    const flipIn = C.captured.me.filter(c => c.id === 'm12-04').length;
+    return !!st.events.length && C.floor.length === f0 - 1 && C.captured.me.length === c0 + 2 &&
+      picked === 1 && flipIn === 1 && !C.floor.some(c => c.id === 'm05-03') && cardTotal(C) === 50;
+  })());
+
+  /* ④ resolveGukjin — JSON 복제 상태에서도 먹은 패 쪽 카드를 찾아 gukjinAs 동기화 */
+  ok('resolveGukjin: JSON 복제본에서도 안전 — 먹은 패 카드에 gukjinAs 반영 · 대기 종결', (() => {
+    const Q = fresh();
+    const gj = takeTo(Q, 'm09-01', Q.captured.me);
+    if (!gj) return false;
+    gj.gukjinAs = null;
+    Q.pending = { p: 'me', kind: 'gukjin', cards: [gj], flipCard: null };
+    Q.over = false;
+    const C = JSON.parse(JSON.stringify(Q));
+    const st = MATGO.resolveGukjin(C, 'double');
+    const capGj = C.captured.me.find(c => c.id === 'm09-01');
+    const d = MATGO.scoreDetail(C.captured.me);
+    /* 다시 대기로 돌아가지 않아야 한다(미결 국진 없음) */
+    const stillUndecided = C.captured.me.some(c => c.id === 'm09-01' && !c.gukjinAs);
+    return !!capGj && capGj.gukjinAs === 'double' && C.pending === null && !stillUndecided &&
+      st.gukjin && st.gukjin.mode === 'double' && d.pi >= 2 && cardTotal(C) === 50;
+  })());
+  ok('resolveGukjin: yeol 선택도 복제본에서 동점 · 점수 계산 일치', (() => {
+    const Q = fresh();
+    const gj = takeTo(Q, 'm09-01', Q.captured.me);
+    gj.gukjinAs = null;
+    Q.pending = { p: 'me', kind: 'gukjin', cards: [gj], flipCard: null };
+    Q.over = false;
+    const C = JSON.parse(JSON.stringify(Q));
+    MATGO.resolveGukjin(C, 'yeol');
+    const capGj = C.captured.me.find(c => c.id === 'm09-01');
+    const dy = MATGO.scoreDetail(C.captured.me);
+    const C2 = JSON.parse(JSON.stringify(Q));
+    MATGO.resolveGukjin(C2, 'double');
+    const dd = MATGO.scoreDetail(C2.captured.me);
+    return capGj.gukjinAs === 'yeol' && dy.yeol.length === dd.yeol.length + 1 && dy.pi <= dd.pi;
+  })());
+})();
+
 const fails = out.filter(o => !o.ok);
 out.forEach(o => console.log((o.ok ? 'OK   ' : 'FAIL ') + o.name + (o.detail ? '  [' + o.detail + ']' : '')));
 console.log(`\n---- 규칙 검증: ${out.length - fails.length}/${out.length} 통과`);

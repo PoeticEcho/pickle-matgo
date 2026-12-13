@@ -598,7 +598,8 @@ function baitNoteHtml(p) {
     '<span>스톱하면 유저 승리(광박 ×2 = 14점) · <b>1고</b>를 누르면 이후 모든 갈래에서 타짜 고박 파산(폭탄·피박·독박 ×8 · 88~136점)</span></div>';
 }
 /* 필승 탄 — 타짜의 10대 필승 탄(시즌1·2). 각본 고정·원본 고 정책으로 engine.js 전수 DFS 를 돌린
-   실측(engineProof)을 함께 보여 준다 — 유저 승 0 이면 '필승', 반격 라인이 있으면 '반격'. */
+   실측(engineProof)을 함께 보여 준다 — 유저 승 0 이면 '필승', 반격 라인이 있으면 '반격'.
+   2026-12-13 재잠금(B안) 이후 20종 전부 유저 승 0 · 무 0(필승)이다. */
 function tanProven(p) {
   const e = (p && p.engineProof) || {};
   return e.userWin === 0 && e.draw === 0;
@@ -606,8 +607,10 @@ function tanProven(p) {
 function tanNoteHtml(list) {
   if (!list.length) return '';
   const proven = list.filter(tanProven).length;
-  return '<div class="tan-note"><b>⚔️ engine.js 전수 DFS 실측</b> — 이 탭 ' + list.length + '종 중 ' +
-    '<b>필승 ' + proven + '종</b>(유저 승 0 · 무 0) · 반격 ' + (list.length - proven) + '종' +
+  const head = proven === list.length
+    ? '<b>필승 ' + proven + '종</b>(유저 승 0 · 무 0) — 모든 갈래에서 형님이 이깁니다'
+    : '<b>필승 ' + proven + '종</b>(유저 승 0 · 무 0) · 반격 ' + (list.length - proven) + '종';
+  return '<div class="tan-note"><b>⚔️ engine.js 전수 DFS 실측</b> — 이 탭 ' + list.length + '종 중 ' + head +
     '<span>각본을 고정한 채 유저의 모든 합법 수(패·보너스·폭탄·흔들기·바닥 선택·국진·고/스톱)를 끝까지 탐색 — <b>반격</b>은 유저가 이길 수 있는 라인이 있다는 실측입니다</span></div>';
 }
 function tanSectionHtml(first) {
