@@ -344,7 +344,7 @@
       });
       return hit ? { type: 'bomb', month: want } : null;
     }
-    if (step.type === 'card') {
+    if (step.type === 'card' || step.type === 'shake') {
       if (!step.id || (la.cards || []).indexOf(step.id) < 0) return null;
       var act = { type: 'card', id: step.id };
       var c = byId(S.hands[p], step.id);
@@ -365,9 +365,9 @@
     if (!la) return null;
     if (la.flipOnly) return { type: 'flip', id: la.bombIds[0] };   /* 폭탄 패 — 수순을 쓰지 않는다 */
     /* 수순을 접는 순간부터는 공정 대전 — 아우님이 기세를 올렸거나(1점 이상) 보스 세트·수순 소진 */
-    if (presetRescue(S)) return presetBossAction(S, p);
+    if (presetRescue(S)) { S.presetOffScript = true; return presetBossAction(S, p); }
     var step = presetStep(S);
-    if (!step) return presetBossAction(S, p);                       /* 수순 끝 — 남은 판은 진짜 승부 */
+    if (!step) { S.presetOffScript = true; return presetBossAction(S, p); }                       /* 수순 끝 — 남은 판은 진짜 승부 */
     /* 1) 보너스패 먼저(손에서 내면 상대 피 1장을 뺀다) */
     if (step.play_bonuses && step.play_bonuses.length) {
       var i = S.presetBonusDone || 0;
@@ -388,7 +388,7 @@
     }
     /* 3) 본수 */
     var act = presetPlannedMove(S, p, step, la);
-    if (!act) return presetBossAction(S, p);                        /* 계획이 국면과 어긋남 — 공정 대전 */
+    if (!act) { S.presetOffScript = true; return presetBossAction(S, p); }                        /* 계획이 국면과 어긋남 — 공정 대전 */
     S.presetMoveDone = true;
     presetAdvance(S, step);
     return act;
@@ -427,7 +427,8 @@
     /* 수순에 아직 고(call_go)가 남았으면 그 고까지 중간에 끊지 않는다(수순 진행 단위로만) */
     var plan = S.presetPlan || [], futureGo = false;
     for (var i = S.presetIdx || 0; i < plan.length; i++) if (plan[i].call_go) { futureGo = true; break; }
-    if (futureGo && more && (S.presetIdx || 0) > (S.presetGoMark || 0)) { S.presetGoMark = S.presetIdx; return 'go'; }
+    if (futureGo && more && (S.presetIdx || 0) > (S.presetGoMark == null ? -1 : S.presetGoMark)) { S.presetGoMark = S.presetIdx || 0; return 'go'; }
+    if (S.presetOffScript || presetRescue(S)) return aiGoStop(S, p, 'hard', true);
     return 'stop';
   }
   /* 뒤집은 패가 바닥 두 장과 맞았을 때 — 프리셋은 지정한 패를, 아니면 AI 계산 */
@@ -1327,9 +1328,9 @@
     return act;
   }
   /* 고 / 스톱 — 유효점수(점수 × 배수), 남은 턴, 상대 유효점수, 독박 위험을 함께 본다 */
-  function aiGoStop(S, p, diff) {
+  function aiGoStop(S, p, diff, plain) {
     diff = diff || S.diff || 'normal';
-    if (S && S.preset && p === 'ai') return presetGoStop(S, p);
+    if (S && S.preset && p === 'ai' && !plain) return presetGoStop(S, p);
     var d = scoreDetail(S.captured[p]);
     var od = scoreDetail(S.captured[other(p)]);
     var goN = S.go[p] || 0;
