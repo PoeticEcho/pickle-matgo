@@ -440,18 +440,20 @@ TEST_E_TAKE = r"""() => ({
   pts: S.result && S.result.pts, playerWon: S.result && S.result.playerWon, cards: MATGO.totalCards(S)
 })"""
 
-# F) 홈에서 바꾸운 난이도가 실제 AI(S.diff)에 적용된다
+# F) 홈에서 고른 난이도(초보·고수·도사)가 실제 AI(S.diff)에 적용된다
 TEST_F = r"""async () => {
   const out = { steps: [] };
   const pick = (sel) => { const el = document.querySelector(sel); if (el) el.click(); };
-  /* 매직 상대를 고르고 난이도 버튼을 눌러 보통→고수 */
+  /* 매직 상대를 고르면 기본 난이도(고수)로 돌아온다 */
   pick('#oppGrid .opp[data-id="magic"]');
   await new Promise(r => setTimeout(r, 60));
   out.diffHome = settings.diff;
-  pick('#optDiff');
+  /* 초보 칩 선택 */
+  pick('#diffPick .dchip[data-diff="easy"]');
   await new Promise(r => setTimeout(r, 60));
-  out.diffAfterToggle = settings.diff;
-  out.diffLabel = (document.querySelector('#diffVal') || {}).textContent;
+  out.diffAfterPick = settings.diff;
+  const on = document.querySelector('#diffPick .dchip.on');
+  out.diffLabel = on ? on.textContent.trim() : '';
   /* 대국 시작 — S.diff가 홈 설정을 따라야 한다 */
   window.waitForMove = () => new Promise(() => {});
   pick('#startBtn');
@@ -556,11 +558,11 @@ def main():
         pg.wait_for_timeout(300)
         f = pg.evaluate(TEST_F)
         print(json.dumps(f, ensure_ascii=False))
-        assert f['diffHome'] == 'normal', f
-        assert f['diffAfterToggle'] == 'hard' and f['diffLabel'] == '고수', f
-        assert f['gameDiff'] == 'hard', f
-        assert '고수' in (f['aiTag'] or '') and '고수' in (f['gTitle'] or ''), f
-        print('F OK (홈 고수 → S.diff 고수)')
+        assert f['diffHome'] == 'hard', f
+        assert f['diffAfterPick'] == 'easy' and f['diffLabel'] == '초보', f
+        assert f['gameDiff'] == 'easy', f
+        assert '초보' in (f['aiTag'] or '') and '초보' in (f['gTitle'] or ''), f
+        print('F OK (홈 초보 → S.diff 초보)')
 
         print('== G) 5연승 → 타짜 형님 복수전 난입 ==')
         pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1', wait_until='load')

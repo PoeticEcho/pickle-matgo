@@ -45,7 +45,12 @@ const OPPS = [
   { id: 'pudding', key: 'pudding', name: '수상한 푸딩', tag: '흔들기·폭탄 애호가', diff: 'normal' },
   { id: 'cutie', key: 'sky', name: '깜찍 피클', tag: '가볍게 한 판', diff: 'easy' }
 ];
-const DIFF_LABEL = { easy: '쉬움', normal: '보통', hard: '고수' };
+const DIFF_LABEL = { easy: '초보', normal: '고수', hard: '고수', dosa: '도사' };
+/* 도사 수읽기 단계 — 1수(1수 앞서 읽기) · 3수(3수 마저 읽기) · 전수(전수 읽기) */
+const DOSA_LV_LABEL = { 1: '1수', 2: '3수', 3: '전수' };
+function normDiff(d) { return d === 'easy' ? 'easy' : d === 'dosa' ? 'dosa' : 'hard'; }
+function dosaLevelOf(v) { const n = +v; return n === 1 || n === 3 ? n : 2; }
+const DOSA_OK = () => typeof DOSA_AI !== 'undefined' && !!DOSA_AI && typeof DOSA_AI.chooseAction === 'function';
 
 /* ============================================================
    검증 로그 — 한 판의 모든 단계를 구조화 JSON으로 남긴다
@@ -455,7 +460,7 @@ const VLOG = (function () {
 const LS_KEY = { profile: 'pickle_matgo_profile', stats: 'pickle_matgo_stats', settings: 'pickle_matgo_settings' };
 const DEF_PROFILE = { nick: '피클맨', char: 'green' };
 const DEF_STATS = { wins: 0, losses: 0, draws: 0, best: 0, money: 10000 };
-const DEF_SETTINGS = { diff: 'normal', stake: 100, bonus: true, sound: true, opp: 'magic' };
+const DEF_SETTINGS = { diff: 'hard', dosaLevel: 2, stake: 100, bonus: true, sound: true, opp: 'magic' };
 function loadLS(key, def) {
   try {
     const raw = localStorage.getItem(key);
@@ -479,6 +484,16 @@ const LS_STREAK = 'pickle_matgo_streak';
 const LS_BOSS_CYCLE = 'pickle_matgo_boss_cycle';
 /* 타짜 정복 기록 — 이긴 프리셋 id별 { wins: 승수, best: 최고 승리 점수, at: 마지막 승리 시각 } */
 const LS_TAZZA_WINS = 'pickle_matgo_tazza_wins_v1';
+/* 도사 훈수 — 도사 모드를 1회라도 이기면 영구 해금(내 차례에 최선의 패를 제안받는다) */
+const LS_DOSA_UNLOCK = 'pickle_matgo_dosa_unlocked_v1';
+let dosaUnlocked = (() => {
+  try { return JSON.parse(localStorage.getItem(LS_DOSA_UNLOCK) || '{}').unlocked === true; } catch (e) { return false; }
+})();
+function unlockDosa() {
+  dosaUnlocked = true;
+  saveLS(LS_DOSA_UNLOCK, { unlocked: true, at: Date.now() });
+  renderHome();
+}
 const STREAK_NEED = 5;
 const HOLD_MS = (() => { const m = /[?&]hold=(\d+)/.exec(location.search); return m ? Math.max(150, +m[1]) : 5000; })();
 function readNum(key, def) {
@@ -696,6 +711,9 @@ function showShowcase() {
 let profile = loadLS(LS_KEY.profile, DEF_PROFILE);
 let stats = loadLS(LS_KEY.stats, DEF_STATS);
 let settings = loadLS(LS_KEY.settings, DEF_SETTINGS);
+/* 기존 저장값 호환 — 'easy'→초보 · 'normal'/'hard'→고수 · 'dosa'→도사 */
+settings.diff = normDiff(settings.diff);
+settings.dosaLevel = dosaLevelOf(settings.dosaLevel);
 if (!PICKLES[profile.char] || MY_CHARS.indexOf(profile.char) < 0) profile.char = 'green';
 if (!OPPS.some(o => o.id === settings.opp)) settings.opp = 'magic';
 if (typeof stats.money !== 'number' || !isFinite(stats.money)) stats.money = 10000;
@@ -827,6 +845,28 @@ const LINES = {
     sweep: ['바닥이 비었어요.'],
     hello: ['반가워요!'],
     goAsk: ['고? 스톱?']
+  },
+  /* 도사 — 다 보이는 눈치를 능청스럽게 연기한다(투시 AI라는 설명은 하지 않는다) */
+  dosa: {
+    start: ['다 보인다, 다 보인다...', '허허, 오늘은 손금이 훤하구먼.', '어디 한번 두어 보게나.'],
+    playerTake: ['그 패 쥐고 있었구먼.', '허허, 예상했네.', '제법인데, 제법이야.'],
+    aiTake: ['그건 내가 가져가야겠네.', '음, 딱 맞는 패로군.', '미리 보았지.'],
+    jok: ['쪽 — 봤다니까.', '한 장 더 오네.'],
+    ttadak: ['따닥. 내 수에 딱 걸렸네.', '두 장 다 내 거야.'],
+    peok: ['뻑이구먼. 판이 꼬이는 걸.', '허허, 이런 것도 나오네.'],
+    peokEat: ['뻑은 내가 잘 받지.', '기다리고 있었네.'],
+    shake: ['흔들어 보겠네. 손에 다 보이니까.', '이 세 장, 아깝지 않아.'],
+    bomb: ['폭탄! 네 장 다 내 거야.', '펑 — 예고는 했네.'],
+    go: ['고. 다음 패까지 다 읽었느니라.', '한 번 더 가 보지.'],
+    stop: ['스톱. 여기까지가 도리지.', '허허, 여기서 매듭짓지.'],
+    win: ['허허, 오늘은 다 보였네.', '다음 판도 손금이 밝구먼.'],
+    lose: ['음? 내가 못 본 수가 있었구먼.', '허허, 한 수 배웠네.'],
+    bonus: ['쌍피는 소중하지.', '두 장 몫은 두 장 몫.'],
+    sweep: ['바닥까지 다 보였네.', '쓸어 담지.'],
+    hello: ['허허, 어서 오게.'],
+    firstMe: ['먼저 두게나. 다 보이니 상관없네.', '선을 잡아 보게.'],
+    firstAi: ['내가 먼저 시작하지. 다 보이니 말이야.', '선을 잡아 보겠네.'],
+    goAsk: ['고? 스톱? 다 보이니 편하게.']
   }
 };
 
@@ -1247,9 +1287,11 @@ function flash(text) {
   el.classList.add('on');
 }
 let bubbleTimer = null;
-function say(cat) {
+let bubbleHoldUntil = 0;   /* 도사 첫 대사가 게임 시작 직후 다른 대사에 밀리지 않게 잠시 머문다 */
+function say(cat, text) {
   if (!S) return;
-  const line = pickLine(cat);
+  if (!text && Date.now() < bubbleHoldUntil) return;
+  const line = text || pickLine(cat);
   if (!line) return;
   const el = $('#bubble');
   el.textContent = line;
@@ -1259,7 +1301,8 @@ function say(cat) {
 }
 function pickLine(cat) {
   if (!S) return '';
-  const pack = LINES[S.oppId] || LINES.magic;
+  /* 도사 모드 — '다 보인다' 계열의 능청스러운 대사만 쓴다 */
+  const pack = (S.diff === 'dosa' && LINES.dosa) ? LINES.dosa : (LINES[S.oppId] || LINES.magic);
   const lines = pack[cat] || LINES.magic[cat];
   if (!lines || !lines.length) return '';
   return lines[rnd(lines.length)];
@@ -1322,11 +1365,25 @@ function renderHome() {
     '<span class="pick">✓</span><span class="ava">' + pickleSVG(o.key, 36) + '</span>' +
     '<span class="txt"><span class="nm">' + o.name + '</span><span class="tg">' + o.tag + '</span></span></button>'
   ).join('');
-  $('#diffVal').textContent = DIFF_LABEL[settings.diff] || '보통';
+  $('#diffPick') && $$('#diffPick .dchip[data-diff]').forEach(b => {
+    b.classList.toggle('on', b.dataset.diff === settings.diff);
+    b.setAttribute('aria-pressed', b.dataset.diff === settings.diff ? 'true' : 'false');
+  });
+  const dp = $('#diffPick');
+  if (dp) dp.classList.toggle('locked', settings.opp !== 'magic');
+  const lvRow = $('#dosaLv');
+  if (lvRow) {
+    lvRow.classList.toggle('hidden', settings.diff !== 'dosa');
+    $$('.dchip[data-lv]', lvRow).forEach(b => {
+      b.classList.toggle('on', +b.dataset.lv === settings.dosaLevel);
+      b.setAttribute('aria-pressed', +b.dataset.lv === settings.dosaLevel ? 'true' : 'false');
+    });
+  }
   $('#stakeVal').textContent = fmt(settings.stake) + '원';
   $('#bonusVal').textContent = settings.bonus ? 'ON' : 'OFF';
   $('#soundVal').textContent = settings.sound ? 'ON' : 'OFF';
-  $('#optDiff').style.opacity = settings.opp === 'magic' ? '1' : '.55';
+  const dpEl = $('#diffPick');
+  if (dpEl) dpEl.style.opacity = settings.opp === 'magic' ? '1' : '.55';
   /* 연승 표시 · 해금된 숨겨진 도전 입구 */
   const chip = $('#streakChip');
   if (chip) { chip.classList.toggle('hidden', winStreak <= 0); const b = chip.querySelector('b'); if (b) b.textContent = winStreak; }
@@ -1336,6 +1393,7 @@ function renderHome() {
 
 /* ---------------- 게임 상태 ---------------- */
 let S = null;              /* MATGO 상태 */
+let hintRec = null;        /* 도사 훈수가 골라 준 수 — 다음 수를 두면 지운다 */
 const goStampShown = { me: 0, ai: 0 };   /* 캐릭터에 찍혀 있는 고 도장 숫자 — 오를 때만 다시 쾅 찍는다 */
 let moveResolver = null;   /* 내 차례 입력 대기 */
 let nagariMult = 1;        /* 나가리 누적 배수 — 다음 판에 적용 */
@@ -1459,6 +1517,7 @@ function submitMove(mv) {
   cancelPickPanel();
   pickPanelCancel = null;
   S.picking = false;
+  hintRec = null;   /* 수를 내면 지난 훈수 표시는 지운다 */
   const r = moveResolver;
   S.awaiting = false;
   moveResolver = null;
@@ -1470,6 +1529,27 @@ function cancelMove() {
   if (!S) return;
   S.awaiting = false;
   moveResolver = null;
+}
+
+/* ---------------- 도사 훈수 (도사 1승 해금) ----------------
+   · 내 차례에 DOSA_AI.recommendForPlayer 가 고른 최선의 패를 손패 위에 보랏빛으로 표시
+   · 짧은 이유 태그를 토스트로 — 어떤 각인지 한눈에 ---------------- */
+async function askHint() {
+  if (!dosaUnlocked) { toast('도사 모드를 1회 이기면 열립니다'); return; }
+  if (!S || !S.awaiting || S.over || S.picking || S.turn !== 'me') return;
+  if (!DOSA_OK()) { toast('도사 엔진을 불러오지 못했습니다'); return; }
+  sfx('tap');
+  setHint('도사가 패를 읽는 중…', true);
+  await sleep(MT_FAST ? 10 : 120);
+  if (!S || !S.awaiting || S.over || S.picking) return;
+  const rec = DOSA_AI.recommendForPlayer(S, dosaLevelOf(settings.dosaLevel));
+  if (!rec) { toast('지금은 추천할 수 있는 수가 없습니다'); return; }
+  hintRec = rec;
+  render();
+  sfx('stick');
+  const why = (rec.reasons || []).slice(0, 3).join(' · ');
+  toast('🔮 ' + (rec.label || '추천') + (why ? ' — ' + why : ''));
+  setHint('도사 추천 — 보랏빛 패를 보세요', true);
 }
 
 /* ---------------- 렌더 ---------------- */
@@ -1792,16 +1872,17 @@ function render() {
   /* 선택 창이 떠 있는 동안 하단 hand는 잠긴 모습으로 — 눌러도 아무 일이 없다 */
   hand.classList.toggle('locked', !!S.picking);
   hand.setAttribute('aria-disabled', S.picking ? 'true' : 'false');
+  const hintId = (can && hintRec && (hintRec.type === 'card' || hintRec.type === 'bonus') && hintRec.id) ? hintRec.id : null;
   hand.innerHTML = S.hands.me.map(c => {
     if (c.kind === 'bomb') {
-      return '<button class="card hcard bombcard' + (flipOnly ? ' playable' : '') + '" data-id="' + c.id + '" aria-label="폭탄 패 — 뒤집기 전용">' +
+      return '<button class="card hcard bombcard' + (flipOnly ? ' playable' : '') + (hintId === c.id ? ' hinted' : '') + '" data-id="' + c.id + '" aria-label="폭탄 패 — 뒤집기 전용">' +
         '<span class="bface"><span class="bico">💣</span><span class="btx">폭탄 패</span><span class="bsub">뒤집기</span></span></button>';
     }
     const match = can && !flipOnly && isPlayable(c);
     const cls = match ? ' playable' : (can ? ' toss' : '');
     const dis = flipOnly ? ' disabled' : '';
     const tag = shMonths.indexOf(c.month) >= 0 ? '<span class="shake-tag" style="position:absolute;top:16px;left:1px;font-size:7px;padding:0 3px;z-index:2">흔들</span>' : '';
-    return '<button class="card hcard' + cls + '"' + dis + ' data-id="' + c.id + '" aria-label="' + MONTH_NAMES[c.month] + ' ' + KIND_NAMES[c.kind] + '">' + cardFace(c) + tag + '</button>';
+    return '<button class="card hcard' + cls + (hintId === c.id ? ' hinted' : '') + '"' + dis + ' data-id="' + c.id + '" aria-label="' + MONTH_NAMES[c.month] + ' ' + KIND_NAMES[c.kind] + '">' + cardFace(c) + tag + '</button>';
   }).join('');
   const deckEl = $('#deck');
   if (deckEl) {
@@ -1906,6 +1987,25 @@ function updateButtons() {
   const bo = can ? bombOptions() : [];
   $('#btnBomb').disabled = !bo.length;
   $('#btnBomb').classList.toggle('on', bo.length > 0);
+  renderHintButton(can);
+}
+/* 도사 훈수 버튼 — 도사 1승 전에는 잠금, 해금 뒤에는 내 차례에만 열린다 */
+function renderHintButton(can) {
+  const hb = $('#btnHint');
+  if (!hb) return;
+  const rec = hintRec;
+  const act = rec && rec.act ? rec.act : rec;
+  const hot = !!(dosaUnlocked && can);
+  hb.disabled = !hot;
+  hb.textContent = dosaUnlocked ? '🔮 훈수' : '🔒 훈수';
+  hb.classList.toggle('on', hot);
+  hb.title = !dosaUnlocked ? '도사 모드를 1회 이기면 열립니다'
+    : hot ? '도사에게 최선의 패를 물어봅니다' : '내 차례에만 쓸 수 있습니다';
+  const on = t => !!(act && act.type === t && can);
+  if ($('#btnBomb')) $('#btnBomb').classList.toggle('hinted-act', on('bomb'));
+  if ($('#btnShake')) $('#btnShake').classList.toggle('hinted-act', on('shake'));
+  const deckEl = $('#deck');
+  if (deckEl) deckEl.classList.toggle('hinted-act', on('flip') || on('pass'));
 }
 
 /* ---------------- 게임 진행 ---------------- */
@@ -1915,8 +2015,8 @@ function renderGameStatic() {
   $('#myAvatarG').innerHTML = pickleSVG(profile.char, 38);
   $('#aiName').textContent = opp.name;
   $('#myNameG').textContent = profile.nick;
-  $('#aiTag').textContent = PICKLES[opp.key].label + ' · ' + (DIFF_LABEL[S.diff] || '보통');
-  $('#gTitle').innerHTML = opp.name + '<em>' + (DIFF_LABEL[S.diff] || '보통') + '</em>';
+  $('#aiTag').textContent = PICKLES[opp.key].label + ' · ' + (DIFF_LABEL[S.diff] || '고수') + (S.diff === 'dosa' ? ' ' + DOSA_LV_LABEL[dosaLevelOf(S.dosaLevel)] : '');
+  $('#gTitle').innerHTML = opp.name + '<em>' + (DIFF_LABEL[S.diff] || '고수') + (S.diff === 'dosa' ? ' · ' + DOSA_LV_LABEL[dosaLevelOf(S.dosaLevel)] : '') + '</em>';
   if (S.preset) {
     /* 타짜 형님 프리셋 — 단계 이름과 판을 보여 준다 */
     const name = S.boss ? '타짜 형님' : '전설의 타짜';
@@ -1983,12 +2083,14 @@ async function startGame(opt) {
   } else {
     S = MATGO.createGame({ bonus: settings.bonus, first: firstOpt });
     /* 홈에서 고른 난이도가 그대로 AI에 적용되게 한다(상대 카드를 고르면 settings.diff가 그 상대 기본값이 된다) */
-    S.diff = settings.diff || opp.diff;
+    S.diff = normDiff(settings.diff || opp.diff);
+    S.dosaLevel = dosaLevelOf(settings.dosaLevel);
     S.oppId = opp.id;
   }
   S.stake = settings.stake;
   S.awaiting = false;
   resetGoStamps();          /* 새 판 — 지난 판의 고 도장은 남기지 않는다 */
+  hintRec = null;
   vlogStart();
   fxClear();
   FXT = null;   /* 이전 판의 턴 연출 고정 상태가 새 판으로 넘어가지 않게 */
@@ -2008,11 +2110,17 @@ async function startGame(opt) {
     if (!S) return;
     if (!cont) { await sleep(500); await showResult(); return; }
   }
-  say('start');
-  setTimeout(() => {
-    if (!S || S.over) return;
-    say(S.first === 'me' ? 'firstMe' : 'firstAi');
-  }, MT_FAST ? 40 : 1500);
+  if (S.diff === 'dosa') {
+    say('start', '다 보인다, 다 보인다...');
+    bubbleHoldUntil = Date.now() + (MT_FAST ? 1800 : 2200);
+  } else {
+    bubbleHoldUntil = 0;
+    say('start');
+    setTimeout(() => {
+      if (!S || S.over) return;
+      say(S.first === 'me' ? 'firstMe' : 'firstAi');
+    }, MT_FAST ? 40 : 1500);
+  }
   gameLoop();
 }
 
@@ -2059,7 +2167,7 @@ async function playTurn(p) {
     setHint('상대가 고민 중…');
     await sleep(460);
     if (!S || S.over) return false;
-    mv = MATGO.aiAction(S, 'ai', S.diff || 'normal');
+    mv = aiActionFor('ai');
     if (!mv) return false;
   }
   let action = null;
@@ -2091,11 +2199,45 @@ async function playTurn(p) {
     fxTurnEnd();
   }
 }
+/* ---------------- 도사(투시) AI 연결 ----------------
+   · engine.js 는 공정 초보/고수만 둔다(덱·상대 손패를 읽지 않는다)
+   · 도사는 별도 엔진 dosa-ai.js 가 고른다 — 실제 규칙 실행은 MATGO 가 그대로 맡는다
+   · 엔진을 불러오지 못하면 고수(hard)로 안전하게 넘긴다 */
+function dosaOn(p) {
+  return p === 'ai' && S && S.diff === 'dosa' && !S.preset && DOSA_OK();
+}
+function dosaLv() { return dosaLevelOf(S && S.dosaLevel); }
+function aiActionFor(p) {
+  if (dosaOn(p)) {
+    const mv = DOSA_AI.chooseAction(S, p, dosaLv());
+    if (mv) return mv;
+  }
+  return MATGO.aiAction(S, p, S && S.diff === 'dosa' ? 'hard' : ((S && S.diff) || 'hard'));
+}
+function aiPickFor(p, cands) {
+  if (dosaOn(p)) {
+    const c = DOSA_AI.choosePick(S, p, cands, dosaLv());
+    if (c) return c;
+  }
+  return MATGO.aiPendingPick(S, p, cands);
+}
+function aiGoStopFor(p) {
+  if (dosaOn(p)) return DOSA_AI.chooseGoStop(S, p, dosaLv());
+  return MATGO.aiGoStop(S, p, S && S.diff === 'dosa' ? 'hard' : ((S && S.diff) || 'hard'));
+}
+function aiGukjinFor(p) {
+  if (dosaOn(p)) return DOSA_AI.chooseGukjin(S, p, dosaLv());
+  return MATGO.aiGukjinMode(S, p);
+}
+function aiChongtongFor(p) {
+  if (dosaOn(p)) return DOSA_AI.chooseChongtong(S, p, dosaLv());
+  return MATGO.aiChongtong(S, p, S && S.diff === 'dosa' ? 'hard' : ((S && S.diff) || 'hard'));
+}
 /* 한 수 적용 + 연출 — 바닥을 고정한 상태에서 단계별로 드러낸다 */
 async function applyTurn(p, action, snap, pre, actInfo) {
   /* autoPick 은 AI 차례에만 — 내 차례에 뒤집은 패가 바닥 두 장과 맞으면 반드시 내가 고른다
      화면과 엔진의 AI 선택 경로는 하나 — MATGO.aiPendingPick(타짜 각본의 지정 패 우선) */
-  const st = MATGO.play(S, p, action, p === 'ai' ? { autoPick: (cands) => MATGO.aiPendingPick(S, p, cands) } : null);
+  const st = MATGO.play(S, p, action, p === 'ai' ? { autoPick: (cands) => aiPickFor(p, cands) } : null);
   const accepted = !!(st.events.length || st.pending);
   vlogStep('play', actInfo, st.events, pre, { accepted: accepted, endTurn: !!st.endTurn, awaitingPick: !!st.pending });
   if (!accepted) return 'reject';
@@ -2127,7 +2269,7 @@ async function applyTurn(p, action, snap, pre, actInfo) {
       } else {
         setHint('상대가 국진을 정하는 중…');
         await sleep(420);
-        mode = MATGO.aiGukjinMode(S, p);
+        mode = aiGukjinFor(p);
       }
       if (!S || S.over) return false;
       const preG = VLOG.zoneMap(S);
@@ -2147,7 +2289,7 @@ async function applyTurn(p, action, snap, pre, actInfo) {
     const cands = pend.cards;
     const flipCard = pend.flipCard;
     setHint('가져올 패를 고르세요', true);
-    const chosen = (p === 'me') ? await pickFloorPanel(cands, '뒤집힌 패가 바닥 두 장과 맞았습니다', flipCard) : MATGO.aiPendingPick(S, p, cands);
+    const chosen = (p === 'me') ? await pickFloorPanel(cands, '뒤집힌 패가 바닥 두 장과 맞았습니다', flipCard) : aiPickFor(p, cands);
     if (!S || S.over) return false;
     const snap2 = snapRects();
     const pre2 = VLOG.zoneMap(S);
@@ -2662,7 +2804,7 @@ async function goStopCheck(p) {
   } else {
     await sleep(420);
     if (!S || S.over) return;
-    choice = noCards ? 'stop' : MATGO.aiGoStop(S, p);
+    choice = noCards ? 'stop' : aiGoStopFor(p);
   }
   if (!S || S.over) return;
   if (choice === 'go') {
@@ -2814,7 +2956,7 @@ async function resolveChongtongChoice() {
   } else {
     setHint('상대가 총통을 고민 중…');
     await sleep(520);
-    mode = MATGO.aiChongtong(S, p, S.diff || 'normal');
+    mode = aiChongtongFor(p);
   }
   if (!S || S.over) return false;
   const pre = VLOG.zoneMap(S);
@@ -2878,6 +3020,12 @@ function finishRound(winner, reason) {
   /* 타짜 프리셋을 이겼으면 그 타짜를 정복한 것으로 기록 — 목록에 W 배지가 붙는다
      (단계 선택 · 대국하기 무작위 · 5연승 난입 모두 이 정산 길로만 판이 끝난다) */
   if (S.preset && playerWon) recordTazzaWin(S.preset, r);
+  /* 도사 모드에서 1승 — 도사 훈수 영구 해금 */
+  if (playerWon && S.diff === 'dosa' && !dosaUnlocked) {
+    unlockDosa();
+    r.dosaUnlock = true;
+    setTimeout(() => toast('🔮 도사 훈수 해금 — 이제 내 차례에 최선의 패를 물어볼 수 있습니다'), 700);
+  }
   /* 연승 · 타짜 형님 복수전 — 타짜 판이 끝나면 연승은 0으로 돌아간다 */
   if (S.preset) {
     winStreak = 0;
@@ -2986,6 +3134,7 @@ async function showResult() {
       '<div class="sm">' + (netMoney >= 0 ? '+' : '−') + fmt(Math.abs(netMoney)) + '원' + (r.refilled ? ' · 보유금 리필됨' : '') + '</div></div>' +
       '<div class="rows">' + head + '<div class="row" style="height:2px;background:rgba(216,178,113,.4);padding:0"><span></span><b></b></div>' + rows + '</div>' + tags +
       (r.wd.godori ? '<div class="tagline"><span class="tg">고도리 +5</span></div>' : '') +
+      (r.dosaUnlock ? '<div class="tagline"><span class="tg">🔮 도사 훈수 해금</span></div>' : '') +
       (quote ? '<div class="quote">“' + quote + '”</div>' : '') + logLinkHtml(),
     actions: [{ label: '한 판 더', value: 'again' }, { label: '로비로', value: 'home', cls: 'ghost' }]
   });
@@ -3130,19 +3279,34 @@ function bindHome() {
     if (settings.opp !== b.dataset.id) nextFirst = null;
     settings.opp = b.dataset.id;
     const o = OPPS.find(x => x.id === settings.opp) || OPPS[0];
-    settings.diff = o.diff;
+    settings.diff = normDiff(o.diff);
     saveLS(LS_KEY.settings, settings);
     sfx('tap');
     renderHome();
     if (o.id !== 'magic' && o.id !== 'pudding') toast(o.name + josa(o.name, '은/는') + ' ' + DIFF_LABEL[o.diff] + ' 난이도로 대국합니다');
   });
-  $('#optDiff').addEventListener('click', () => {
+  $('#diffPick').addEventListener('click', e => {
+    const b = e.target.closest('.dchip[data-diff]');
+    if (!b) return;
     const o = OPPS.find(x => x.id === settings.opp) || OPPS[0];
     if (o.id !== 'magic') { toast('난이도는 매직을 골랐을 때 바꿀 수 있습니다'); return; }
-    settings.diff = settings.diff === 'normal' ? 'hard' : 'normal';
+    const want = normDiff(b.dataset.diff);
+    if (settings.diff === want) return;
+    settings.diff = want;
     saveLS(LS_KEY.settings, settings);
     sfx('tap');
     renderHome();
+    if (want === 'dosa') toast('도사 — 다 보인다, 다 보인다...');
+  });
+  const lvRow = $('#dosaLv');
+  if (lvRow) lvRow.addEventListener('click', e => {
+    const b = e.target.closest('.dchip[data-lv]');
+    if (!b) return;
+    settings.dosaLevel = dosaLevelOf(b.dataset.lv);
+    saveLS(LS_KEY.settings, settings);
+    sfx('tap');
+    renderHome();
+    toast('도사 수읽기 · ' + DOSA_LV_LABEL[settings.dosaLevel]);
   });
   $('#optStake').addEventListener('click', async () => {
     sfx('tap');
@@ -3255,6 +3419,7 @@ function bindGame() {
     submitMove({ kind: 'flip', id: a.bombIds[0] });
   });
   $('#btnJokbo').addEventListener('click', showJokbo);
+  $('#btnHint').addEventListener('click', askHint);
   $('#btnJokbo2').addEventListener('click', showJokbo);
   $('#btnSound').addEventListener('click', () => {
     settings.sound = !settings.sound;
