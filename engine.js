@@ -435,6 +435,11 @@
     var goN = S.go[p] || 0;
     if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';          /* 고 뒤 점수 그대로 — 고도 스톱도 불가 */
     if (!hasPlayable(S, p)) return 'stop';                            /* 낼 손패도, 뒤집을 폭탄 패도 없다 — 엔진 자동 스톱 */
+    /* 각본을 이미 접었으면(기세 회복·국면 불일치·수순 소진) **남은 수순의 call_go 를 따라가지 않는다**.
+       2026-12-13 실플레이: 각본이 깨진 뒤에도 예전 수순의 call_go 를 보고 13점에서 3고를 불러
+       다음 수에 유저 5광(19점)을 내줬다. 접은 각본의 고 사다리는 근거가 없다 —
+       고/스톱은 공정 대전과 같은 판단(aiGoStop hard · 공개 정보만)에 맡긴다. */
+    if (S.preset && (S.presetOffScript || presetRescue(S))) return aiGoStop(S, p, 'hard', true);
     /* 필승 탄의 고 정책(원본 aiGoPolicy) — 7점 이상이고 점수가 늘 때마다 고를 부르고,
        마지막 수순(is_final)을 마친 뒤에 스톱한다. data 의 goCall:'peak' 가 이 정책을 켠다. */
     if (S.preset && S.preset.goCall === 'peak') {
@@ -450,7 +455,6 @@
     var plan = S.presetPlan || [], futureGo = false;
     for (var i = S.presetIdx || 0; i < plan.length; i++) if (plan[i].call_go) { futureGo = true; break; }
     if (futureGo && more) return 'go';
-    if (S.presetOffScript || presetRescue(S)) return aiGoStop(S, p, 'hard', true);
     return 'stop';
   }
   /* 뒤집은 패가 바닥 두 장과 맞았을 때 — 프리셋은 지정한 패를, 아니면 AI 계산 */

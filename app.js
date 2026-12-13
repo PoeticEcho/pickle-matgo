@@ -595,7 +595,7 @@ function baitNoteHtml(p) {
   const bm = p.baitMoment || {};
   return '<div class="bait-note">' +
     '<b>🎣 5광 미끼 심리전</b> — ' + (bm.turn || 3) + '턴 유저 ' + (bm.playerScore || 7) + '점(4광+홍단) · 손패 ' + (bm.playerRemainingHand || 7) + '장 · 미끼 ' + esc(String(bm.playerBaitCard || '')) + '/' + esc(String(bm.floorBaitCard || '')) + ' · 그때 타짜 ' + (bm.aiScoreAtBaitMoment || 0) + '점·피 ' + (bm.aiPiAtBaitMoment || 0) + '장' +
-    '<span>스톱하면 유저 승리(광박 ×2 = 14점) · <b>1고</b>를 누르면 이후 모든 갈래에서 타짜 고박 파산(폭탄·피박·독박 ×8 · 88~136점)</span></div>';
+    '<span>스톱하면 유저 승리(광박 ×2 = 14점) · <b>1고</b>를 누르면 이후 210갈래 전부 타짜 고박 스톱 승리(폭탄×2·피박·독박 ×16 · 336점)</span></div>';
 }
 /* 필승 탄 — 타짜의 10대 필승 탄(시즌1·2). 각본 고정·원본 고 정책으로 engine.js 전수 DFS 를 돌린
    실측(engineProof)을 함께 보여 준다 — 유저 승 0 이면 '필승', 반격 라인이 있으면 '반격'.

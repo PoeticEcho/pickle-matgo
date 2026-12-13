@@ -3024,8 +3024,10 @@
   "first": "player",
   "turns": 7,
   "gukjin": "double",
-  "summary": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 전 분기(66)에서 100% 타짜 고박 파산(폭탄·피박·독박 ×8 = 88~136점).",
-  "disclaimer": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 전 분기(66)에서 100% 타짜 고박 파산(폭탄·피박·독박 ×8 = 88~136점).",
+  "lockScript": true,
+  "scriptLockNote": "미끼는 유저가 1고를 누르는 순간부터 시작된다 — 유저 점수(7점)를 보고 각본을 접으면(bait: presetRescue) 3턴 보너스 2장·9월 폭탄이 실행되지 않아 함정 자체가 사라진다. 그래서 이 프리셋은 필승 탄과 같이 각본을 접지 않는다.",
+  "summary": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 전 분기(210)에서 100% 타짜 스톱 승리(20+1고=21 × 폭탄×2·피박·독박 ×16 = 336점).",
+  "disclaimer": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 전 분기(210)에서 100% 타짜 스톱 승리(20+1고=21 × 폭탄×2·피박·독박 ×16 = 336점).",
   "floor": [
    "m01-02",
    "m03-02",
@@ -3135,24 +3137,22 @@
     "turn": 4,
     "type": "bomb",
     "month": 6,
+    "call_go": true,
     "ids": [
      "m06-01",
      "m06-03",
      "m06-04"
     ],
-    "call_go": true
    },
    {
     "turn": 5,
     "type": "card",
     "id": "m05-03",
-    "call_go": true
    },
    {
     "turn": 6,
     "type": "card",
     "id": "m07-03",
-    "call_go": true
    },
    {
     "turn": 7,
@@ -3172,24 +3172,31 @@
   },
   "postBaitExhaustiveProof": {
    "method": "exhaustive_dfs_after_turn3_1go",
-   "verifiedBranches": 66,
+   "verifiedBranches": 210,
    "aiWinRateAfterPlayer1Go": 1,
+   "aiWins": 210,
+   "playerWins": 0,
+   "draws": 0,
    "playerMaxScoreAfter1Go": 7,
-   "aiExactFinalPts": 88,
+   "aiExactFinalPts": 336,
    "aiFinalPtsRange": [
-    88,
-    136
+    336,
+    336
    ],
-   "aiExactAmountAtStake100": 8800,
+   "aiExactAmountAtStake100": 33600,
+   "aiBaseAtStop": 20,
+   "aiGoAtStop": 1,
    "guaranteedMults": [
-    "폭탄(×2)",
+    "폭탄×2(×4)",
     "피박(×2)",
     "독박(×2)"
    ],
-   "totalMultiplier": 8,
-   "remeasured": "2026-12-13 tests/bait_branches.js — 화면(bait_actual.py)이 저장한 미끼 국면 상태에서 전수 분기, 공정 대전 엔진(853a00e+) 기준",
-   "previousClaim": "480분기 · 736점(32배) — 덱을 읽던 타짜 판단으로 잰 값"
-  }
+   "totalMultiplier": 16,
+   "remeasured": "2026-12-13 tests/bait_trap.js — 실플레이 로그(23:14) 수순 재생(3턴 bonus1→bonus2→9월 폭탄) + 1고 이후 전수 분기, 각본 잠금(lockScript)·스톱 잠금 엔진 기준",
+   "previousClaim": "66분기 · 88~136점(×8) — 각본 이탈(presetRescue)·3고 자폭 수정 전 값"
+  },
+  "goPolicy": "reverse_stop",
+  "goPolicyNote": "역전하면 더 고를 부르지 않는다 — 타짜 1고는 4턴 폭탄 한 번뿐이고, 다음 차례에 점수가 늘면 그 자리에서 스톱한다. 유저의 1고가 이미 독박 ×2라 타짜가 고를 더 부를 이유가 없다(2026-12-13 13점 3고 뒤 유저 5광 자폭 수정)."
  },
  "showcase": {
   "id": "showcase-868352-engine-legal",
@@ -5784,24 +5791,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 32948,
-    "uniqueStates": 3851,
-    "aiWin": 32948,
+    "leaves": 46156,
+    "uniqueStates": 4937,
+    "aiWin": 46156,
     "userWin": 0,
     "draw": 0,
-    "playerPeakScore": 4,
-    "playerPeakPi": 12,
+    "playerPeakScore": 6,
+    "playerPeakPi": 14,
     "aiBaseRange": [
      7,
      15
     ],
     "aiFinalPtsRange": [
-     14,
+     16,
      60
     ],
     "aiGoRange": [
      0,
-     0
+     1
     ],
     "verdict": "필승"
    },
@@ -6295,9 +6302,9 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 137586,
-    "uniqueStates": 11166,
-    "aiWin": 137586,
+    "leaves": 143451,
+    "uniqueStates": 11481,
+    "aiWin": 143451,
     "userWin": 0,
     "draw": 0,
     "playerPeakScore": 6,
@@ -6307,12 +6314,12 @@
      17
     ],
     "aiFinalPtsRange": [
-     14,
-     68
+     16,
+     72
     ],
     "aiGoRange": [
      0,
-     0
+     1
     ],
     "verdict": "필승"
    },

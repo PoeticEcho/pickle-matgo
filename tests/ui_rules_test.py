@@ -299,7 +299,9 @@ TEST_B = r"""() => {
     zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'pi') pis.push(c); }));
     /* 쌍피는 2장으로 세므로 상대에게서 모두 빼앗아 두고 피 카드로만 맞춘다 */
     const doubles = [];
-    zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'double') doubles.push(c); }));
+    /* 쌍피로 세는 패 — 11·12월 쌍피와 함께, 국진을 쌍피로 정한 경우(gukjinAs)도 포함해야
+       '상대 피 1장' 국면이 흔들리지 않는다(랜덤 배분에서 국진 쌍피가 상대 먹은 패에 남으면 판쓸이가 그것까지 뺏는다) */
+    zones().forEach(z => z.slice().forEach(c => { if (c.kind === 'double' || c.gukjinAs === 'double') doubles.push(c); }));
     doubles.forEach(c => { const got = __pull(c.id); if (got) S.captured.me.push(got); });
     pis.forEach(c => { const got = __pull(c.id); if (got) S.captured.me.push(got); });
     let need = oppPi;
@@ -645,7 +647,7 @@ def main():
         print('stages', json.dumps(i0, ensure_ascii=False))
         assert i0['dae'] and i0['pool'] == 43 and i0['rows'] == 27, i0   # 10단계 + 보스 + 미끼 + 20탄 15(유저 선공)
         assert i0['bait'] and i0['baitTag'] == '미끼' and i0['note'], i0
-        assert '5광 미끼' in i0['noteTxt'] and '고박' in i0['noteTxt'] and '×8' in i0['noteTxt'] and '480' not in i0['noteTxt'], i0['noteTxt']
+        assert '5광 미끼' in i0['noteTxt'] and '고박' in i0['noteTxt'] and '×16' in i0['noteTxt'] and '336' in i0['noteTxt'] and '480' not in i0['noteTxt'], i0['noteTxt']
         assert i0['sheet']['ch'] <= 844 and i0['sheet']['sh'] >= i0['sheet']['ch'], i0['sheet']   # 모달은 뷰포트 안에서 세로 스크롤
         i1 = pg.evaluate(TEST_I_RANDOM)
         print('random', json.dumps(i1, ensure_ascii=False))

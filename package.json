@@ -7,7 +7,7 @@
   "homepage": "https://github.com/PoeticEcho/pickle-matgo",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tests/rules_test.js && node tests/tazza_presets.js && node tests/sim.js 400 && node tests/fair_play_test.js && node tests/dosa_ai_test.js",
+    "test": "node tests/rules_test.js && node tests/tazza_presets.js && node tests/bait_trap.js && node tests/sim.js 400 && node tests/fair_play_test.js && node tests/dosa_ai_test.js",
     "test:rules": "node tests/rules_test.js",
     "test:sim": "node tests/sim.js 400",
     "test:ai": "node tests/ai_h2h.js 2400",
@@ -22,7 +22,7 @@
     "test:perf": "python3 tests/browser_dosa_perf.py",
     "test:dosa-ui": "python3 tests/ui_dosa_test.py",
     "test:pick": "python3 tests/ui_pick_parity_test.py",
-    "test:bait": "python3 tests/bait_actual.py && node tests/bait_branches.js",
+    "test:bait": "python3 tests/bait_actual.py && node tests/bait_branches.js && node tests/bait_trap.js",
     "test:tazza-win": "python3 tests/ui_tazza_win_test.py"
   },
   "keywords": [

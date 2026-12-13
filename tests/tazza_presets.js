@@ -366,9 +366,18 @@ function afterUserAction(S, st, ctx, depth, ended) {
   const bt = TAZZA.bait;
   ok('5광 미끼 프리셋: 카테고리·미끼 순간·고박 증명·초기 뻑 0개', bt.id === 'bait-gobak-5gwang-trap' && bt.category === 'psychological_bait_gobak' &&
     !!bt.disclaimer && bt.baitMoment && bt.baitMoment.turn === 3 && bt.baitMoment.playerScore === 7 && bt.baitMoment.aiScoreAtBaitMoment === 0 &&
-    bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches === 66 && bt.postBaitExhaustiveProof.totalMultiplier === 8 &&
-    bt.postBaitExhaustiveProof.aiExactFinalPts === 88 && bt.postBaitExhaustiveProof.aiFinalPtsRange.join(',') === '88,136' && bt.first === 'player',
+    bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches === 210 && bt.postBaitExhaustiveProof.totalMultiplier === 16 &&
+    bt.postBaitExhaustiveProof.aiExactFinalPts === 336 && bt.postBaitExhaustiveProof.aiFinalPtsRange.join(',') === '336,336' &&
+    bt.postBaitExhaustiveProof.playerWins === 0 && bt.postBaitExhaustiveProof.playerMaxScoreAfter1Go === 7 && bt.first === 'player',
     JSON.stringify([bt.category, bt.baitMoment && bt.baitMoment.turn, bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches]));
+  /* 2026-12-13 실플레이: 유저 1고 뒤 각본이 접혀(bonus1 만 사용 → m06-01) 9월 폭탄이 사라지고,
+     각본을 접은 뒤에도 남은 call_go 사다리를 밟아 3고 자폭했다. 미끼는 각본을 접지 않고(lockScript)
+     역전 뒤에는 스톱한다(고는 4턴 한 번). */
+  ok('5광 미끼: 각본 잠금(lockScript) · 고는 4턴 한 번뿐(역전 뒤 스톱) · 3턴 보너스 2장+9월 폭탄',
+    bt.lockScript === true && bt.goPolicy === 'reverse_stop' &&
+    (bt.aiPlan || []).filter(st => st.call_go).map(st => st.turn).join(',') === '4' &&
+    (bt.aiPlan[2].play_bonuses || []).join('+') === 'bonus1+bonus2' && bt.aiPlan[2].type === 'bomb' && +bt.aiPlan[2].month === 9,
+    JSON.stringify([bt.lockScript, bt.goPolicy, (bt.aiPlan || []).filter(st => st.call_go).map(st => st.turn)]));
   const btPeok = {};
   bt.floor.forEach(id => { const c = MATGO.buildDeck(true).find(x => x.id === id); if (c) btPeok[c.month] = (btPeok[c.month] || 0) + 1; });
   ok('5광 미끼: 초기 바닥 월 3장(뻑) 없음 — 바로 투입 가능', !Object.keys(btPeok).some(m => btPeok[m] >= 3), JSON.stringify(btPeok));
@@ -448,6 +457,8 @@ for (const P of list) {
   const goScenario = plannedGo > 0 || !!P.goGrow || P.variant === 'bait';
   const clean = stats.stuck === 0 && stats.rejected === 0 && stats.invariantFail === 0 && stats.paths > 0;
   const bossOk = !P.goGrow || stats.maxAiGo >= 4;                       /* 보스 — 4~7고 사다리 */
+  /* 미끼: 전체 판 분기에는 '7점에서 스톱한 유저 승'(설계된 탈출구)이 섞여 있다 —
+     고박 보장은 tests/bait_trap.js 가 '1고 국면'에서 전수 분기해 잰다(유저 승 0). */
   const baitOk = P.variant !== 'bait' || (stats.maxAiGo >= 1 && stats.aiWin > 0 && stats.userWin > 0);
   /* 20탄 — 각본 고정·원본 고 정책으로 돌린 실측 engineProof 를 그대로 재현하는지 대조(회귀) */
   const e = P.engineProof || {};
