@@ -17,7 +17,8 @@
     "test:tazza": "node tests/tazza_presets.js",
     "test:fair": "node tests/fair_play_test.js",
     "test:pick": "python3 tests/ui_pick_parity_test.py",
-    "test:bait": "python3 tests/bait_actual.py && node tests/bait_branches.js"
+    "test:bait": "python3 tests/bait_actual.py && node tests/bait_branches.js",
+    "test:tazza-win": "python3 tests/ui_tazza_win_test.py"
   },
   "keywords": [
     "hwatu",

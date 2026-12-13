@@ -477,6 +477,8 @@ function saveLS(key, val) { try { localStorage.setItem(key, JSON.stringify(val))
 const LS_UNLOCK = 'pickle_matgo_tajja_unlock';
 const LS_STREAK = 'pickle_matgo_streak';
 const LS_BOSS_CYCLE = 'pickle_matgo_boss_cycle';
+/* 타짜 정복 기록 — 이긴 프리셋 id별 { wins: 승수, best: 최고 승리 점수, at: 마지막 승리 시각 } */
+const LS_TAZZA_WINS = 'pickle_matgo_tazza_wins_v1';
 const STREAK_NEED = 5;
 const HOLD_MS = (() => { const m = /[?&]hold=(\d+)/.exec(location.search); return m ? Math.max(150, +m[1]) : 5000; })();
 function readNum(key, def) {
@@ -501,6 +503,52 @@ function unlockTajja() {
   tazzaUnlocked = true;
   try { localStorage.setItem(LS_UNLOCK, JSON.stringify({ unlocked: true, at: Date.now() })); } catch (e) {} 
 }
+/* ---------- 타짜 정복 기록 — 이긴 타짜에만 W 배지를 단다 ---------- */
+function readTazzaWins() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_TAZZA_WINS) || '{}');
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+  } catch (e) { return {}; }
+}
+function tazzaWinOf(id) {
+  const w = readTazzaWins()[id];
+  return (w && (Number(w.wins) || 0) > 0) ? w : null;
+}
+/* 한 판 이길 때마다 승수·최고 점수를 쌓는다(중복 없이 프리셋 id 하나에 한 칸) */
+function recordTazzaWin(preset, result) {
+  const id = preset && preset.id;
+  if (!id) return null;
+  const all = readTazzaWins();
+  const prev = all[id] || {};
+  const pts = Math.max(0, Math.round((result && result.pts) || 0));
+  const next = {
+    wins: (Number(prev.wins) || 0) + 1,
+    best: Math.max(Number(prev.best) || 0, pts),
+    at: Date.now()
+  };
+  all[id] = next;
+  saveLS(LS_TAZZA_WINS, all);
+  return next;
+}
+function tazzaWinTip(w) {
+  const n = Number(w.wins) || 1;
+  const best = Number(w.best) || 0;
+  return '이 타짜를 이겼습니다 · ' + n + '승' + (best > 0 ? ' · 최고 ' + best + '점' : '');
+}
+function tazzaWinBadgeHtml(w) {
+  if (!w) return '';
+  const tip = tazzaWinTip(w);
+  return '<span class="s-w" title="' + esc(tip) + '" role="img" aria-label="' + esc(tip) + '">W</span>';
+}
+/* 상단 요약 칩 — 이긴 타짜가 하나라도 있으면 '정복 n/23' */
+function tazzaConquestHtml() {
+  if (!TAZZA_OK) return '';
+  const wins = readTazzaWins();
+  const all = TAZZA.every();
+  const n = all.filter(p => (Number((wins[p.id] || {}).wins) || 0) > 0).length;
+  if (!n) return '';
+  return '<span class="tz-conq" title="이긴 타짜 ' + n + ' / ' + all.length + '">🏅 정복 ' + n + '/' + all.length + '</span>';
+}
 /* 5연승 복수전 난입 배너 — 오락실 보스 등장 연출 */
 async function showBossIntro(preset) {
   const box = $('#bossIntro');
@@ -520,9 +568,11 @@ async function showBossIntro(preset) {
 
 /* ---------- 숨겨진 도전 화면(1~10단계 + 극한 보스 + 5광 미끼 + 쇼케이스) ---------- */
 function stageRow(p, tag, no) {
-  return '<button class="stage-row" data-preset="' + esc(p.id) + '">' +
+  const w = tazzaWinOf(p.id);
+  return '<button class="stage-row' + (w ? ' won' : '') + '" data-preset="' + esc(p.id) + '">' +
     '<span class="s-no">' + esc(no || (p.stage ? p.stage : '👑')) + '</span>' +
     '<span class="s-txt"><b>' + esc(p.title) + '</b><small>' + esc(p.tier || '') + '</small></span>' +
+    tazzaWinBadgeHtml(w) +
     '<span class="s-go">' + tag + '</span></button>';
 }
 function baitNoteHtml(p) {
@@ -538,7 +588,7 @@ function stagesHtml(first) {
   const bait = TAZZA.bait;
   const rows = list.slice().sort((a, b) => a.stage - b.stage).map(p => stageRow(p, '도전')).join('');
   const n = TAZZA.every().length;
-  return '<h3>👑 전설의 타짜 형님</h3>' +
+  return '<h3 class="tz-h3">👑 전설의 타짜 형님 ' + tazzaConquestHtml() + '</h3>' +
     '<p class="sub">바로 <b>대국하기</b>로 무작위 타짜와 붙거나, 아래에서 단계를 골라 도전하세요.<br>“아우님들이 자꾸 기죽어서 내가 직접 왔다”</p>' +
     '<button class="dae-btn" id="randomTazzaBtn">⚔️ 대국하기<small>타짜 ' + n + '종(5광 미끼 포함) 중 무작위 · 쇼케이스 제외</small></button>' +
     '<div class="tz-toggle" id="tzToggle">' +
@@ -2798,6 +2848,9 @@ function finishRound(winner, reason) {
   if (playerWon) stats.wins++; else stats.losses++;
   if (r.wd.total > stats.best) stats.best = r.wd.total;
   saveLS(LS_KEY.stats, stats);
+  /* 타짜 프리셋을 이겼으면 그 타짜를 정복한 것으로 기록 — 목록에 W 배지가 붙는다
+     (단계 선택 · 대국하기 무작위 · 5연승 난입 모두 이 정산 길로만 판이 끝난다) */
+  if (S.preset && playerWon) recordTazzaWin(S.preset, r);
   /* 연승 · 타짜 형님 복수전 — 타짜 판이 끝나면 연승은 0으로 돌아간다 */
   if (S.preset) {
     winStreak = 0;
