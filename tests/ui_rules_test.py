@@ -26,7 +26,8 @@ socketserver.TCPServer.allow_reuse_address = True
 httpd = socketserver.TCPServer(('127.0.0.1', PORT), h)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
-# G) 5연승 → 타짜 형님 복수전 난입 / H) 10초 롱프레스 해금 + 단계 선택 + 쇼케이스
+# G) 5연승 → 타짜 형님 복수전 난입 / H) 5초 롱프레스 해금 + 단계 선택 + 868,352점 쇼케이스(뻑 2묶음)
+# I) 대국하기(무작위 타짜) + '한 판 더'가 타짜 모드를 유지 / J) 타짜 AI가 시나리오 고를 밟는다
 TEST_G_PREP = r"""async () => {
   winStreak = 5; writeNum(LS_STREAK, 5); nextFirst = 'me';
   const p = bossPresetFor(expectedFirst(), bossCycle);
@@ -105,11 +106,119 @@ TEST_H_SHOWCASE = r"""async () => {
   await new Promise(r => setTimeout(r, 30));
   const rows = document.querySelectorAll('#sheet .sc-row');
   const last = rows[rows.length - 1];
+  const piles = Array.from(document.querySelectorAll('#sheet .sc-floor .peok-pile'));
+  const fl = document.querySelector('#sheet .sc-floor');
+  const fr = fl ? fl.getBoundingClientRect() : null;
   return {
     ok: true, rows: rows.length,
     last: last ? last.textContent : '',
     title: document.querySelector('#sheet h3') ? document.querySelector('#sheet h3').textContent : '',
-    pts: TAZZA.showcase.pts, mult: TAZZA.showcase.result.totalMultiplier
+    pts: TAZZA.showcase.pts, mult: TAZZA.showcase.result.totalMultiplier, base: TAZZA.showcase.result.base, goN: TAZZA.showcase.result.goN,
+    floorCards: document.querySelectorAll('#sheet .sc-floor > .card').length,
+    piles: piles.length,
+    pileCards: piles.map(pk => pk.querySelectorAll('.card').length),
+    pileTags: piles.map(pk => (pk.querySelector('.peok-tag') || {}).textContent || ''),
+    pileMonths: piles.map(pk => pk.getAttribute('data-month')),
+    caption: document.querySelector('#sheet .sc-bd-f') ? document.querySelector('#sheet .sc-bd-f').textContent : '',
+    sub: document.querySelector('#sheet .sub') ? document.querySelector('#sheet .sub').textContent : '',
+    /* 두 뻑 묶음이 시트 밖으로 잘리거나 서로 겹치지 않는지 */
+    clipped: piles.some(pk => { const b = pk.getBoundingClientRect(); return !fr || b.left < fr.left - 1 || b.right > fr.right + 1; }),
+    overlap: piles.length === 2 && (() => { const a = piles[0].getBoundingClientRect(), b = piles[1].getBoundingClientRect(); return a.right > b.left + 1; })(),
+    scrollW: { doc: document.documentElement.scrollWidth, iw: innerWidth }
+  };
+}"""
+
+TEST_I_STAGES = r"""async () => {
+  tazzaUnlocked = true; winStreak = 0; goHome(); renderHome();
+  document.querySelector('#tajjaGate').click();
+  await new Promise(r => setTimeout(r, 30));
+  const bait = document.querySelector('#sheet .stage-row[data-preset="bait-gobak-5gwang-trap"]');
+  return {
+    dae: !!document.querySelector('#randomTazzaBtn'),
+    daeLabel: document.querySelector('#randomTazzaBtn') ? document.querySelector('#randomTazzaBtn').textContent : '',
+    rows: document.querySelectorAll('#sheet .stage-row').length,
+    bait: !!bait, baitTag: bait ? bait.querySelector('.s-go').textContent : '',
+    note: !!document.querySelector('#sheet .bait-note'),
+    noteTxt: document.querySelector('#sheet .bait-note') ? document.querySelector('#sheet .bait-note').textContent : '',
+    pool: TAZZA.every().length,
+    sheet: (() => { const s = document.querySelector('#sheet'); return { sh: s.scrollHeight, ch: s.clientHeight }; })()
+  };
+}"""
+TEST_I_RANDOM = r"""async () => {
+  let picked = 0;
+  const seen = {};
+  for (let i = 0; i < 12; i++) {
+    goHome(); renderHome();
+    document.querySelector('#tajjaGate').click();
+    await new Promise(r => setTimeout(r, 20));
+    document.querySelector('#randomTazzaBtn').click();
+    await new Promise(r => setTimeout(r, 60));
+    if (S && S.presetId) { picked++; seen[S.presetId] = 1; }
+    S.over = true;
+  }
+  return { picked, distinct: Object.keys(seen).length, ids: Object.keys(seen) };
+}"""
+TEST_I_AGAIN = r"""async (arg) => {
+  /* arg = { mode: 'random' | 'stage', id } */
+  tazzaUnlocked = true; winStreak = 0; goHome(); renderHome();
+  document.querySelector('#tajjaGate').click();
+  await new Promise(r => setTimeout(r, 20));
+  if (arg.mode === 'random') document.querySelector('#randomTazzaBtn').click();
+  else {
+    let row = document.querySelector('#sheet .stage-row[data-preset="' + arg.id + '"]');
+    if (!row) {   /* 선공 토글이 반대 풀이면 유저 선공으로 바꿔 단계 목록을 다시 연다 */
+      closeSheet(); openTajjaStages('player');
+      await new Promise(r => setTimeout(r, 20));
+      row = document.querySelector('#sheet .stage-row[data-preset="' + arg.id + '"]');
+    }
+    row.click();
+  }
+  await new Promise(r => setTimeout(r, 80));
+  const firstId = S ? S.presetId : null;
+  const realModal = modal;
+  modal = async () => 'again';
+  finishRound('ai', 'stop');
+  await showResult();
+  await new Promise(r => setTimeout(r, 120));
+  modal = realModal;
+  return { firstId, nextId: S ? S.presetId : null, nextOpp: S ? S.oppId : null, valid: !!(S && TAZZA.every().some(p => p.id === S.presetId)), session: tazzaSession, game: !document.querySelector('#game').classList.contains('hidden') };
+}"""
+TEST_I_HOME_RESET = r"""async () => {
+  goHome();
+  startGame();
+  await new Promise(r => setTimeout(r, 80));
+  const out = { session: tazzaSession, preset: S ? S.presetId : null };
+  S.over = true;
+  return out;
+}"""
+BOT = r"""(goorstop) => {
+  window.waitForMove = () => new Promise(r => setTimeout(() => r(MATGO.aiAction(S, 'me', 'hard', true)), 4));
+  window.askGoStop = (total, goN, canGo) => Promise.resolve((goorstop === 'go' && canGo) ? 'go' : 'stop');
+  window.pickFloorPanel = (cards) => Promise.resolve(cards[0]);
+  window.gukjinPanel = () => Promise.resolve('yeol');
+  window.chongtongPanel = () => Promise.resolve('take');
+  return true;
+}"""
+TEST_J_PLAY = r"""async (arg) => {
+  const p = TAZZA.every().find(x => x.id === arg.id);
+  closeSheet();
+  await startGame({ preset: p });
+  const t0 = Date.now();
+  let goTrail = [];
+  while (Date.now() - t0 < 25000) {
+    await new Promise(r => setTimeout(r, 100));
+    if (S && S.go && S.go.ai > (goTrail[goTrail.length - 1] || 0)) goTrail.push(S.go.ai);
+    if (S && S.result) break;
+  }
+  return {
+    over: S ? !!S.result : false, preset: S ? S.presetId : null,
+    winner: S && S.result ? S.result.winner : null,
+    pts: S && S.result ? S.result.pts : null,
+    goAi: S ? S.go.ai : null, goMe: S ? S.go.me : null,
+    goTrail, aiScore: S ? MATGO.scoreDetail(S.captured.ai).total : null,
+    meScore: S ? MATGO.scoreDetail(S.captured.me).total : null,
+    mults: S && S.result ? S.result.mults : null,
+    inv: S ? VLOG.invariantsOf(S) : null
   };
 }"""
 
@@ -259,6 +368,12 @@ TEST_C = r"""() => {  const setPi = (n) => {
     S.peoks = [{ month: 6, cards: [__pull('m06-01'), __pull('m06-02'), __pull('m06-03')], by: 'ai', turn: 1 }];
     S.peokCount = { me: 0, ai: 1 };
     const h6 = __pull('m06-04'); S.hands.me.push(h6); MATGO.sortHand(S.hands.me);
+    /* setPi 가 손패의 피·쌍피를 모두 걷어 가면 손패가 0장이 되어 '마지막 손패 판쓸이(피 안 뺏기)'가 된다.
+       이검증은 일반 턴의 판쓸이를 보는 것이므로, 손패가 비었으면 김짝(열극) 한 장을 남겨 일반 턴으로 만든다. */
+    if (MATGO.realCount(S, 'me') === 0) {
+      const spare = __pull('m11-01') || __pull('m12-02') || __pull('m10-01');
+      if (spare) S.hands.me.push(spare);
+    }
     const dOther = __pull('m09-01'); S.deck.push(dOther);   /* 뒤집힐 패는 다른 달 */
     return __piOf(S.captured.ai);
   };
@@ -470,7 +585,7 @@ def main():
         assert not g3['preset'] and not g3['boss'], g3
         print('G OK (5연승 → 레퍼토리 난입 · 타짜 판 종료 후 연승 0)')
 
-        print('== H) 10초 롱프레스 → 숨겨진 타짜 형님 모드 ==')
+        print('== H) 5초 롱프레스 → 숨겨진 타짜 형님 모드 ==')
         pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1&hold=500', wait_until='load')
         pg.wait_for_timeout(250)
         h0 = pg.evaluate(TEST_H_START)
@@ -506,9 +621,63 @@ def main():
         h5 = pg.evaluate(TEST_H_SHOWCASE)
         print('showcase', json.dumps(h5, ensure_ascii=False))
         assert h5['ok'] and h5['rows'] == 36, h5
-        assert h5['pts'] == 884736 and h5['mult'] == 16384, h5
-        assert '884,736' in h5['last'] or '764' in h5['last'] or h5['last'], h5
-        print('H OK (롱프레스 해금 · 단계 10종 + 극한 보스 + 쇼케이스 36단계)')
+        assert h5['pts'] == 868352 and h5['mult'] == 16384 and h5['base'] == 44 and h5['goN'] == 9, h5
+        assert '868,352' in h5['sub'] and '16,384' in h5['sub'], h5
+        assert h5['floorCards'] == 2 and h5['piles'] == 2 and h5['pileCards'] == [3, 3], h5
+        assert h5['pileTags'] == ['뻑', '뻑'] and sorted(h5['pileMonths']) == ['10', '9'], h5
+        assert '뻑 2묶음' in h5['caption'] and ('단풍' in h5['caption'] or '국화' in h5['caption']), h5['caption']
+        assert not h5['clipped'] and not h5['overlap'], h5
+        assert h5['scrollW']['doc'] <= h5['scrollW']['iw'] + 1, h5['scrollW']
+        pg.evaluate("() => closeSheet()")
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1', wait_until='load')
+        pg.wait_for_timeout(220)
+        hold_default = pg.evaluate("() => HOLD_MS")
+        print('hold default', hold_default)
+        assert hold_default == 5000, hold_default
+        print('H OK (5초 롱프레스 해금 · 단계 10종 + 극한 보스 + 5광 미끼 + 쇼케이스 36단계/뻑 2묶음)')
+
+        print('== I) 대국하기(무작위 타짜) · 한 판 더가 타짜 모드를 유지 ==')
+        pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1&hold=500', wait_until='load')
+        pg.wait_for_timeout(220)
+        i0 = pg.evaluate(TEST_I_STAGES)
+        print('stages', json.dumps(i0, ensure_ascii=False))
+        assert i0['dae'] and i0['pool'] == 23 and i0['rows'] == 12, i0
+        assert i0['bait'] and i0['baitTag'] == '미끼' and i0['note'], i0
+        assert '5광 미끼' in i0['noteTxt'] and '고박' in i0['noteTxt'] and '480' in i0['noteTxt'], i0['noteTxt']
+        assert i0['sheet']['sh'] <= i0['sheet']['ch'] + 2, i0['sheet']
+        i1 = pg.evaluate(TEST_I_RANDOM)
+        print('random', json.dumps(i1, ensure_ascii=False))
+        assert i1['picked'] == 12 and i1['distinct'] >= 3, i1
+        i2 = pg.evaluate(TEST_I_AGAIN, {'mode': 'random'})
+        print('again(random)', json.dumps(i2, ensure_ascii=False))
+        assert i2['firstId'] and i2['nextId'] and i2['valid'], i2
+        assert i2['nextOpp'] == 'tajja' and i2['session'] and i2['game'], i2
+        stage_id = pg.evaluate("() => TAZZA.byStage('player', 5).id")
+        i3 = pg.evaluate(TEST_I_AGAIN, {'mode': 'stage', 'id': stage_id})
+        print('again(stage)', json.dumps(i3, ensure_ascii=False))
+        assert i3['firstId'] == stage_id and i3['nextId'] == stage_id and i3['nextOpp'] == 'tajja', i3
+        i4 = pg.evaluate(TEST_I_HOME_RESET)
+        print('home reset', json.dumps(i4, ensure_ascii=False))
+        assert i4['session'] is None and not i4['preset'], i4
+        print('I OK (대국하기 23종 무작위 · 한 판 더 타짜 유지 · 로비로 나가면 해제)')
+
+        print('== J) 타짜 AI가 시나리오 고를 밟는다(조기 스톱 금지) ==')
+        for target, mode in (('ai-05-double-bonus-5gwang-1go', 'stop'), ('bait-gobak-5gwang-trap', 'go')):
+            pg.goto(f'http://127.0.0.1:{PORT}/index.html?fast=1', wait_until='load')
+            pg.wait_for_timeout(220)
+            pg.evaluate(BOT, mode)
+            j = pg.evaluate(TEST_J_PLAY, {'id': target})
+            print(target, json.dumps(j, ensure_ascii=False))
+            assert j['over'] and j['preset'] == target, j
+            assert j['inv'] and j['inv']['ok'], j
+            assert j['goAi'] >= 1, j
+            if mode == 'go':
+                assert j['goMe'] >= 1, j
+                assert j['winner'] == 'ai', j
+                assert '독박' in ''.join([m[0] for m in (j['mults'] or [])]), j
+            else:
+                assert j['pts'] >= 100, j
+        print('J OK (ai-05 1고 · 5광 미끼 고박 역전 — 유저가 1고하면 타짜가 이긴다)')
 
         print('errors', errs)
         print('==== RULES TEST', 'PASS' if not errs else 'FAIL')

@@ -1,13 +1,15 @@
 /* =====================================================================
-   피클 맞고 — 전설의 타짜 형님 20종 + 극한 보스 2종 + 884,736점 쇼케이스
+   피클 맞고 — 전설의 타짜 형님 20종 + 극한 보스 2종 + 5광 미끼 + 868,352점 쇼케이스
      · 타짜 선공 10종(aiFirst) + 유저 선공 10종(playerFirst) = 20종
-     · extreme: 초장기 난공불락 보스 2종(7고·6고) — aiGoPolicy(점수가 늘 때마다 고)
+     · extreme: 초장기 난공불락 보스 2종(7고·6고) — v2 전수 상태공간 DP 증명(24,241 / 20,051 상태)
+     · bait: 5광 미끼 · 고박 대역전 — 유저가 7점에서 스톱하면 승리, 1고를 누르면 고박 파산
      · 각 항목은 50장(보너스 쌍피 포함)을 그대로 깔아 둔 패 — 무작위 배분 없음
        floor 8장 · 손패 10+10장 · 더미 22장, drawOrder 순서대로 deck.pop()
-     · aiPlan: 타짜가 차례마다 두는 수순(card/bomb/nade/shake/pass)
+       (바닥에 한 달 세 장이면 엔진이 초기 뻑 더미로 옮긴다 — 쇼케이스는 9·10월 3장 묶음 뻑 2개)
+     · aiPlan: 타짜가 차례마다 두는 수순(card/bomb/nade/shake/pass · call_go = 그 차례 뒤 고)
          play_bonuses 먼저 → shake(있으면) → 본수, flip_pick 은 뒤집은 패가 바닥 두 장과 맞았을 때 가져올 패
-     · showcase: 50장 이론상 최고점 884,736점(16,384배) 36단계 타임라인(직접 치는 대국 아님)
-   원본: pickle-matgo-tazza-20modes-*.json · pickle-matgo-extreme-specials-*.json
+     · showcase: 868,352점 엔진 합법 리플레이 36단계(초기 바닥 뻑 2개 · T9 유저 1고 → T10 자동 스톱 미발동)
+   원본: pickle-matgo-tazza-20modes-*.json · pickle-matgo-extreme-specials-v2-*.json
    ===================================================================== */
 (function (root) {
   'use strict';
@@ -2657,12 +2659,12 @@
    "variant": "extreme",
    "kind": "boss",
    "id": "boss-7go-ai-first",
-   "title": "초장기 7고 난공불락 보스 (타짜 선공 · 최대 38,912점)",
-   "tier": "번외 · 초장기 난공불락 보스",
+   "title": "초장기 7고 난공불락 보스 (타짜 선공 · 1,856~38,912점 전수 증명)",
+   "tier": "번외 · 초장기 난공불락 보스 (전수 DP 증명)",
    "first": "ai",
    "turns": 9,
    "gukjin": "double",
-   "summary": "2턴 1고 → 최대 7고(×32) × 더블폭탄(×4) × 흔들기(×2) × 광박(×2) × 피박(×2) = 최대 1,024배. 전지적 플레이어 기준 수학적 최대 6점(<7점)으로 승률 100% 확정.",
+   "summary": "2턴 1고 → 4~7고 × 더블폭탄(×4) × 흔들기(×2) × 광박(×2) × 피박(×2). 24,241개 전체 도달 가능 상태 전수 DP 검증 결과 유저 수학적 상한 6점(<7점), AI 승률 100% 확정.",
    "floor": [
     "m11-01",
     "m01-01",
@@ -2804,81 +2806,31 @@
      "is_final": true
     }
    ],
-   "goPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_until_final_turn_then_stop",
+   "goPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
    "goGrow": true,
-   "verification": {
-    "mathematicalUpperBoundPlayerScore": 6,
+   "exhaustiveProof": {
+    "method": "exhaustive_state_space_dp",
+    "uniqueReachableStates": 24241,
     "aiWinRateProven": 1,
-    "stressTests": {
-     "random": {
-      "trials": 4000,
-      "aiWinRate": 1,
-      "playerMaxScore": 5,
-      "goRange": [
-       4,
-       7
-      ],
-      "ptsRange": [
-       1920,
-       38912
-      ],
-      "baseRange": [
-       26,
-       31
-      ]
-     },
-     "greedy": {
-      "trials": 4000,
-      "aiWinRate": 1,
-      "playerMaxScore": 3,
-      "goRange": [
-       5,
-       7
-      ],
-      "ptsRange": [
-       4096,
-       38912
-      ],
-      "baseRange": [
-       27,
-       31
-      ]
-     },
-     "omniscient_jjok": {
-      "trials": 100,
-      "aiWinRate": 1,
-      "playerMaxScore": 6,
-      "goRange": [
-       5,
-       5
-      ],
-      "ptsRange": [
-       3712,
-       3712
-      ],
-      "baseRange": [
-       24,
-       24
-      ]
-     },
-     "omniscient_m4": {
-      "trials": 100,
-      "aiWinRate": 1,
-      "playerMaxScore": 0,
-      "goRange": [
-       5,
-       5
-      ],
-      "ptsRange": [
-       4096,
-       4096
-      ],
-      "baseRange": [
-       27,
-       27
-      ]
-     }
-    }
+    "playerExactMaxScore": 6,
+    "playerExactMaxPi": 15,
+    "aiExactGoRange": [
+     4,
+     7
+    ],
+    "aiExactBaseRange": [
+     24,
+     31
+    ],
+    "aiExactFinalPtsRange": [
+     1856,
+     38912
+    ],
+    "aiExactAmountRangeAtStake100": [
+     185600,
+     3891200
+    ],
+    "engineLastHandNoGoCompliant": true
    }
   },
   {
@@ -2887,12 +2839,12 @@
    "variant": "extreme",
    "kind": "boss",
    "id": "boss-6go-player-first",
-   "title": "[후공] 초장기 6고 난공불락 보스 (유저 선공 · 최대 18,944점)",
-   "tier": "번외 · 초장기 난공불락 보스",
+   "title": "[후공] 초장기 6고 난공불락 보스 (유저 선공 · 1,920~18,944점 전수 증명)",
+   "tier": "번외 · 초장기 난공불락 보스 (전수 DP 증명)",
    "first": "player",
    "turns": 8,
    "gukjin": "double",
-   "summary": "유저가 선공을 잡아도 후공 2턴 1고 → 최대 6고(×16) × 더블폭탄(×4) × 흔들기(×2) × 광박(×2) × 피박(×2) = 최대 512배. 전지적 플레이어 기준 수학적 최대 6점(<7점)으로 승률 100% 확정.",
+   "summary": "유저 선공에도 후공 2턴 1고 → 4~6고 × 더블폭탄(×4) × 흔들기(×2) × 광박(×2) × 피박(×2). 20,051개 전체 도달 가능 상태 전수 DP 검증 결과 유저 수학적 상한 5점(<7점), AI 승률 100% 확정.",
    "floor": [
     "m11-01",
     "m01-01",
@@ -3029,89 +2981,223 @@
      "is_final": true
     }
    ],
-   "goPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_until_final_turn_then_stop",
+   "goPolicy": "call_go_whenever_score_ge_7_and_gt_prevGo_and_remainingHand_ge_1_until_final_turn_then_stop",
    "goGrow": true,
-   "verification": {
-    "mathematicalUpperBoundPlayerScore": 6,
+   "exhaustiveProof": {
+    "method": "exhaustive_state_space_dp",
+    "uniqueReachableStates": 20051,
     "aiWinRateProven": 1,
-    "stressTests": {
-     "random": {
-      "trials": 4000,
-      "aiWinRate": 1,
-      "playerMaxScore": 4,
-      "goRange": [
-       5,
-       6
-      ],
-      "ptsRange": [
-       3968,
-       18944
-      ],
-      "baseRange": [
-       25,
-       31
-      ]
-     },
-     "greedy": {
-      "trials": 4000,
-      "aiWinRate": 1,
-      "playerMaxScore": 2,
-      "goRange": [
-       5,
-       6
-      ],
-      "ptsRange": [
-       4096,
-       18944
-      ],
-      "baseRange": [
-       27,
-       31
-      ]
-     },
-     "omniscient_jjok": {
-      "trials": 100,
-      "aiWinRate": 1,
-      "playerMaxScore": 4,
-      "goRange": [
-       5,
-       5
-      ],
-      "ptsRange": [
-       3840,
-       3840
-      ],
-      "baseRange": [
-       25,
-       25
-      ]
-     },
-     "omniscient_m4": {
-      "trials": 100,
-      "aiWinRate": 1,
-      "playerMaxScore": 0,
-      "goRange": [
-       6,
-       6
-      ],
-      "ptsRange": [
-       8448,
-       8448
-      ],
-      "baseRange": [
-       27,
-       27
-      ]
-     }
-    }
+    "playerExactMaxScore": 5,
+    "playerExactMaxPi": 14,
+    "aiExactGoRange": [
+     4,
+     6
+    ],
+    "aiExactBaseRange": [
+     24,
+     31
+    ],
+    "aiExactFinalPtsRange": [
+     1920,
+     18944
+    ],
+    "aiExactAmountRangeAtStake100": [
+     192000,
+     1894400
+    ],
+    "engineLastHandNoGoCompliant": true
    }
   }
  ],
+ "bait": {
+  "no": 0,
+  "stage": 0,
+  "variant": "bait",
+  "kind": "bait",
+  "category": "psychological_bait_gobak",
+  "id": "bait-gobak-5gwang-trap",
+  "title": "5광 미끼 · 고박 대역전",
+  "tier": "번외 · 심리 낚시 타짜 (3턴 7점 미끼)",
+  "first": "player",
+  "turns": 7,
+  "gukjin": "double",
+  "summary": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 4~7턴 전 480분기에서 100% 타짜 736점(32배) 대역전 고박 파산.",
+  "disclaimer": "유저가 3턴(4광+홍단 7점)에 탐욕을 참고 스톱하면 유저 승리(7~14점). 실제 사람처럼 눈앞의 5광 미끼(손패 12비광 + 바닥 12비열, 상대 0점·피0장)를 보고 '1고'를 누르는 순간, 이후 4~7턴 전 480분기에서 100% 타짜 736점(32배) 대역전 고박 파산.",
+  "floor": [
+   "m01-02",
+   "m03-02",
+   "m08-02",
+   "m11-01",
+   "m12-02",
+   "m09-02",
+   "m06-02",
+   "m07-02"
+  ],
+  "handAi": [
+   "m05-02",
+   "m04-02",
+   "bonus1",
+   "bonus2",
+   "m09-01",
+   "m09-03",
+   "m09-04",
+   "m06-01",
+   "m06-03",
+   "m06-04"
+  ],
+  "handPlayer": [
+   "m01-01",
+   "m03-01",
+   "m08-01",
+   "m12-01",
+   "m01-03",
+   "m02-01",
+   "m03-03",
+   "m08-03",
+   "m11-03",
+   "m11-04"
+  ],
+  "deck": [
+   "m01-04",
+   "m02-03",
+   "m03-04",
+   "m08-04",
+   "m10-01",
+   "m12-03",
+   "m07-01",
+   "m07-04",
+   "m05-01",
+   "m10-03",
+   "m05-04",
+   "m04-04",
+   "m10-04",
+   "m04-03",
+   "m12-04",
+   "m07-03",
+   "m05-03",
+   "m11-02",
+   "m04-01",
+   "m02-04",
+   "m10-02",
+   "m02-02"
+  ],
+  "drawOrder": [
+   "m02-02",
+   "m10-02",
+   "m02-04",
+   "m04-01",
+   "m11-02",
+   "m05-03",
+   "m07-03",
+   "m12-04",
+   "m04-03",
+   "m10-04",
+   "m04-04",
+   "m05-04",
+   "m10-03",
+   "m05-01",
+   "m07-04",
+   "m07-01"
+  ],
+  "aiPlan": [
+   {
+    "turn": 1,
+    "type": "card",
+    "id": "m05-02",
+    "role": "acting_weak_0pt"
+   },
+   {
+    "turn": 2,
+    "type": "card",
+    "id": "m04-02",
+    "role": "acting_weak_0pt"
+   },
+   {
+    "turn": 3,
+    "play_bonuses": [
+     "bonus1",
+     "bonus2"
+    ],
+    "type": "bomb",
+    "month": 9,
+    "ids": [
+     "m09-01",
+     "m09-03",
+     "m09-04"
+    ],
+    "gukjin": "double",
+    "role": "snatch_m12_02_bait"
+   },
+   {
+    "turn": 4,
+    "type": "bomb",
+    "month": 6,
+    "ids": [
+     "m06-01",
+     "m06-03",
+     "m06-04"
+    ],
+    "call_go": true
+   },
+   {
+    "turn": 5,
+    "type": "card",
+    "id": "m05-03",
+    "call_go": true
+   },
+   {
+    "turn": 6,
+    "type": "card",
+    "id": "m07-03",
+    "call_go": true
+   },
+   {
+    "turn": 7,
+    "type": "pass",
+    "is_final": true
+   }
+  ],
+  "baitMoment": {
+   "turn": 3,
+   "playerScore": 7,
+   "playerRemainingHand": 7,
+   "playerBaitCard": "m12-01",
+   "floorBaitCard": "m12-02",
+   "aiScoreAtBaitMoment": 0,
+   "aiPiAtBaitMoment": 0,
+   "aiSnatchCard": "m12-04"
+  },
+  "postBaitExhaustiveProof": {
+   "method": "exhaustive_dfs_after_turn3_1go",
+   "verifiedBranches": 480,
+   "aiWinRateAfterPlayer1Go": 1,
+   "playerMaxScoreAfter1Go": 7,
+   "aiExactFinalPts": 736,
+   "aiExactAmountAtStake100": 73600,
+   "guaranteedMults": [
+    "3고(×2)",
+    "폭탄×2(×4)",
+    "고박(×2)",
+    "피박(×2)"
+   ],
+   "totalMultiplier": 32
+  }
+ },
  "showcase": {
-  "id": "showcase-884736-theoretical-max",
-  "title": "50장 이론상 최고점",
-  "pts": 884736,
-  "amountAtStake100": 88473600,
+  "id": "showcase-868352-engine-legal",
+  "title": "엔진 합법 극한 쇼케이스",
+  "label": "극한 쇼케이스 (피클 맞고 엔진 합법): 868,352점",
+  "pts": 868352,
+  "amountAtStake100": 86835200,
+  "preconditions": [
+   "양측 협조(쇼케이스 리플레이) 수순",
+   "초기 바닥에 9월·10월 3장 묶음 뻑 2개(peoks 2개) 배치 허용",
+   "마지막 손패 0장 시 고 불가(자동 스톱) 규칙 100% 준수 — 유저 T9 손패 1장(m12-02) 남은 상태에서 합법 1고, T10 0점 획득으로 자동 스톱 미발동",
+   "마지막 턴 싹쓸이 피 뺏기 없음 기준(해당 조건 하 엔진 합법 수학적 상한)"
+  ],
+  "purpose": "피클 맞고 엔진 합법 극한 쇼케이스: 868,352점 (기본 44점 + 9고 9 × 16,384배)",
+  "first": "player",
+  "initialNote": "극한 쇼케이스(50장 · 9고 · 2폭탄+1흔들기 · 광박·피박·멍따·고박 = 868,352점). 유저 T9 손패 1장 남기고 1고(엔진 합법), 전제: 초기 바닥 2뻑(9·10월) 허용.",
   "steps": [
    {
     "i": 0,
@@ -3127,10 +3213,7 @@
     "shake": 0,
     "bomb": 0,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": []
-    }
+    "note": "극한 쇼케이스(50장 · 9고 · 2폭탄+1흔들기 · 광박·피박·멍따·고박 = 868,352점). 유저 T9 손패 1장 남기고 1고(엔진 합법), 전제: 초기 바닥 2뻑(9·10월) 허용."
    },
    {
     "i": 1,
@@ -3148,10 +3231,7 @@
     "tags": [
      "뻑 먹기"
     ],
-    "mult": {
-     "player": [],
-     "ai": []
-    }
+    "note": ""
    },
    {
     "i": 2,
@@ -3169,10 +3249,7 @@
     "tags": [
      "보너스"
     ],
-    "mult": {
-     "player": [],
-     "ai": []
-    }
+    "note": ""
    },
    {
     "i": 3,
@@ -3190,10 +3267,7 @@
     "tags": [
      "보너스"
     ],
-    "mult": {
-     "player": [],
-     "ai": []
-    }
+    "note": ""
    },
    {
     "i": 4,
@@ -3212,12 +3286,7 @@
      "뻑 먹기",
      "싹쓸이"
     ],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 5,
@@ -3233,12 +3302,7 @@
     "shake": 0,
     "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 6,
@@ -3254,12 +3318,7 @@
     "shake": 0,
     "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 7,
@@ -3275,12 +3334,7 @@
     "shake": 0,
     "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 8,
@@ -3296,12 +3350,7 @@
     "shake": 0,
     "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 9,
@@ -3317,12 +3366,7 @@
     "shake": 0,
     "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 10,
@@ -3338,34 +3382,25 @@
     "shake": 0,
     "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 11,
     "phase": "play",
     "who": "ai",
-    "type": "bomb",
-    "label": "폭탄",
-    "name": "",
+    "type": "pass",
+    "label": "폭탄 패 패스",
+    "name": "폭탄 패",
     "p": 0,
-    "a": 11,
+    "a": 10,
     "go": 2,
     "goMe": 0,
     "shake": 0,
-    "bomb": 2,
-    "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "bomb": 1,
+    "tags": [
+     "싹쓸이"
+    ],
+    "note": ""
    },
    {
     "i": 12,
@@ -3375,19 +3410,13 @@
     "label": "3고",
     "name": "",
     "p": 0,
-    "a": 11,
+    "a": 10,
     "go": 3,
     "goMe": 0,
     "shake": 0,
-    "bomb": 2,
+    "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 13,
@@ -3395,45 +3424,33 @@
     "who": "player",
     "type": "card",
     "label": "손패 내기",
-    "name": "벚꽃 피",
+    "name": "벚꽃 띠",
     "p": 0,
-    "a": 11,
+    "a": 10,
     "go": 3,
     "goMe": 0,
     "shake": 0,
-    "bomb": 2,
+    "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 14,
     "phase": "play",
     "who": "ai",
-    "type": "pass",
-    "label": "폭탄 패 패스",
-    "name": "폭탄 패",
+    "type": "shake",
+    "label": "흔들기",
+    "name": "송학 광",
     "p": 0,
-    "a": 13,
+    "a": 11,
     "go": 3,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 2,
+    "shake": 1,
+    "bomb": 1,
     "tags": [
-     "싹쓸이"
+     "흔들기"
     ],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 15,
@@ -3443,19 +3460,13 @@
     "label": "4고",
     "name": "",
     "p": 0,
-    "a": 13,
+    "a": 11,
     "go": 4,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 2,
+    "shake": 1,
+    "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 16,
@@ -3463,43 +3474,31 @@
     "who": "player",
     "type": "card",
     "label": "손패 내기",
-    "name": "흑싸리 띠",
+    "name": "벚꽃 피",
     "p": 0,
-    "a": 13,
+    "a": 11,
     "go": 4,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 2,
+    "shake": 1,
+    "bomb": 1,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 17,
     "phase": "play",
     "who": "ai",
-    "type": "pass",
-    "label": "폭탄 패 패스",
-    "name": "폭탄 패",
+    "type": "bomb",
+    "label": "폭탄",
+    "name": "",
     "p": 0,
     "a": 14,
     "go": 4,
     "goMe": 0,
-    "shake": 0,
+    "shake": 1,
     "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 18,
@@ -3512,16 +3511,10 @@
     "a": 14,
     "go": 5,
     "goMe": 0,
-    "shake": 0,
+    "shake": 1,
     "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 19,
@@ -3534,39 +3527,26 @@
     "a": 14,
     "go": 5,
     "goMe": 0,
-    "shake": 0,
+    "shake": 1,
     "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 20,
     "phase": "play",
     "who": "ai",
-    "type": "bomb",
-    "label": "폭탄",
-    "name": "",
+    "type": "card",
+    "label": "손패 내기",
+    "name": "송학 피",
     "p": 1,
-    "a": 20,
+    "a": 18,
     "go": 5,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 21,
@@ -3576,20 +3556,13 @@
     "label": "6고",
     "name": "",
     "p": 1,
-    "a": 20,
+    "a": 18,
     "go": 6,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 22,
@@ -3599,20 +3572,13 @@
     "label": "손패 내기",
     "name": "난초 피",
     "p": 2,
-    "a": 20,
+    "a": 18,
     "go": 6,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 23,
@@ -3622,22 +3588,13 @@
     "label": "폭탄 패 패스",
     "name": "폭탄 패",
     "p": 2,
-    "a": 23,
+    "a": 20,
     "go": 6,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
-    "tags": [
-     "싹쓸이"
-    ],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "shake": 1,
+    "bomb": 2,
+    "tags": [],
+    "note": ""
    },
    {
     "i": 24,
@@ -3647,20 +3604,13 @@
     "label": "7고",
     "name": "",
     "p": 2,
-    "a": 23,
+    "a": 20,
     "go": 7,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 25,
@@ -3668,45 +3618,33 @@
     "who": "player",
     "type": "card",
     "label": "손패 내기",
-    "name": "모란 띠",
-    "p": 2,
-    "a": 23,
+    "name": "모란 피",
+    "p": 3,
+    "a": 20,
     "go": 7,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 26,
     "phase": "play",
     "who": "ai",
-    "type": "pass",
-    "label": "폭탄 패 패스",
-    "name": "폭탄 패",
-    "p": 2,
-    "a": 30,
+    "type": "card",
+    "label": "손패 내기",
+    "name": "송학 피",
+    "p": 3,
+    "a": 22,
     "go": 7,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
-    "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "shake": 1,
+    "bomb": 2,
+    "tags": [
+     "쪽"
+    ],
+    "note": ""
    },
    {
     "i": 27,
@@ -3715,21 +3653,14 @@
     "type": "go",
     "label": "8고",
     "name": "",
-    "p": 2,
-    "a": 30,
+    "p": 3,
+    "a": 22,
     "go": 8,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 28,
@@ -3737,139 +3668,97 @@
     "who": "player",
     "type": "card",
     "label": "손패 내기",
-    "name": "모란 피",
-    "p": 3,
-    "a": 30,
+    "name": "홍싸리 피",
+    "p": 7,
+    "a": 22,
     "go": 8,
     "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 29,
-    "phase": "play",
-    "who": "ai",
-    "type": "card",
-    "label": "손패 내기",
-    "name": "비 광",
-    "p": 3,
-    "a": 43,
-    "go": 8,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
-    "tags": [
-     "쪽"
-    ],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
-   },
-   {
-    "i": 30,
-    "phase": "gostop",
-    "who": "ai",
-    "type": "go",
-    "label": "9고",
-    "name": "",
-    "p": 3,
-    "a": 43,
-    "go": 9,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
-    "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
-   },
-   {
-    "i": 31,
-    "phase": "play",
-    "who": "player",
-    "type": "card",
-    "label": "손패 내기",
-    "name": "홍싸리 피",
-    "p": 7,
-    "a": 43,
-    "go": 9,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
-    "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
-   },
-   {
-    "i": 32,
     "phase": "gostop",
     "who": "player",
     "type": "go",
     "label": "1고",
     "name": "",
     "p": 7,
-    "a": 43,
-    "go": 9,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "a": 22,
+    "go": 8,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": "유저 손패 1장(m12-02) 남은 상태에서 합법적 1고! (피클 맞고 마지막 손패 고 불가 규칙 100% 준수)"
    },
    {
-    "i": 33,
+    "i": 30,
     "phase": "play",
     "who": "ai",
     "type": "pass",
     "label": "폭탄 패 패스",
     "name": "폭탄 패",
     "p": 7,
-    "a": 45,
+    "a": 30,
+    "go": 8,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
+    "tags": [
+     "싹쓸이"
+    ],
+    "note": ""
+   },
+   {
+    "i": 31,
+    "phase": "gostop",
+    "who": "ai",
+    "type": "go",
+    "label": "9고",
+    "name": "",
+    "p": 7,
+    "a": 30,
     "go": 9,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": "AI 손패 1장(m12-01) 남은 상태에서 합법적 9고!"
+   },
+   {
+    "i": 32,
+    "phase": "play",
+    "who": "player",
+    "type": "card",
+    "label": "손패 내기",
+    "name": "비 열끗",
+    "p": 7,
+    "a": 30,
+    "go": 9,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
+    "tags": [],
+    "note": "유저 마지막 손패 투하 — 0장 획득으로 점수 7점 유지(점수 변동 없으므로 자동 스톱 미발동)"
+   },
+   {
+    "i": 33,
+    "phase": "play",
+    "who": "ai",
+    "type": "card",
+    "label": "손패 내기",
+    "name": "비 광",
+    "p": 7,
+    "a": 44,
+    "go": 9,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
+    "tags": [],
+    "note": ""
    },
    {
     "i": 34,
@@ -3879,20 +3768,13 @@
     "label": "스톱",
     "name": "",
     "p": 7,
-    "a": 45,
+    "a": 44,
     "go": 9,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    },
    {
     "i": 35,
@@ -3902,20 +3784,13 @@
     "label": "초기 배분",
     "name": "",
     "p": 7,
-    "a": 45,
+    "a": 44,
     "go": 9,
-    "goMe": 0,
-    "shake": 0,
-    "bomb": 3,
+    "goMe": 1,
+    "shake": 1,
+    "bomb": 2,
     "tags": [],
-    "mult": {
-     "player": [],
-     "ai": [
-      "폭탄",
-      "폭탄",
-      "폭탄"
-     ]
-    }
+    "note": ""
    }
   ],
   "result": {
@@ -3923,15 +3798,15 @@
    "loser": "player",
    "playerWon": false,
    "reason": "stop",
-   "base": 45,
+   "base": 44,
    "goN": 9,
    "goAdd": 9,
    "goMult": 128,
-   "afterGo": 6912,
+   "afterGo": 6784,
    "mults": [
     "폭탄",
     "폭탄",
-    "폭탄",
+    "흔들기",
     "광박",
     "피박",
     "멍따",
@@ -3939,17 +3814,17 @@
    ],
    "mult": 128,
    "totalMultiplier": 16384,
-   "pts": 884736,
-   "amount": 88473600,
+   "pts": 868352,
+   "amount": 86835200,
    "bonusNet": 0,
    "bonusMoney": 0,
    "winnerScore": {
-    "total": 45,
+    "total": 44,
     "gwang": 15,
     "yeol": 8,
     "tti": 0,
-    "pi": 22,
-    "piCount": 31,
+    "pi": 21,
+    "piCount": 30,
     "godori": true
    },
    "loserScore": {
@@ -3958,7 +3833,7 @@
     "yeol": 0,
     "tti": 7,
     "pi": 0,
-    "piCount": 1,
+    "piCount": 2,
     "godori": false
    },
    "chongtongType": null,
@@ -3977,14 +3852,601 @@
     "handPlayer": 0,
     "handAi": 0,
     "floor": 0,
-    "capturedPlayer": 10,
-    "capturedAi": 40,
+    "capturedPlayer": 11,
+    "capturedAi": 39,
     "peok": 0,
     "pending": 0
    },
    "duplicates": [],
    "missing": [],
    "virtualBombCards": []
+  },
+  "replay": [
+   {
+    "i": 1,
+    "player": "player",
+    "type": "card",
+    "id": "m10-03",
+    "month": 10,
+    "mode": null,
+    "pick": "m12-03",
+    "p": 0,
+    "a": 0,
+    "goMe": 0,
+    "goAi": 0
+   },
+   {
+    "i": 2,
+    "player": "ai",
+    "type": "bonus",
+    "id": "bonus1",
+    "month": 0,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 0,
+    "goMe": 0,
+    "goAi": 0
+   },
+   {
+    "i": 3,
+    "player": "ai",
+    "type": "bonus",
+    "id": "bonus2",
+    "month": 0,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 0,
+    "goMe": 0,
+    "goAi": 0
+   },
+   {
+    "i": 4,
+    "player": "ai",
+    "type": "bomb",
+    "id": null,
+    "month": 11,
+    "mode": null,
+    "pick": "m11-01",
+    "p": 0,
+    "a": 5,
+    "goMe": 0,
+    "goAi": 0
+   },
+   {
+    "i": 5,
+    "player": "ai",
+    "type": "gukjin",
+    "id": "m09-01",
+    "month": null,
+    "mode": "double",
+    "pick": null,
+    "p": 0,
+    "a": 7,
+    "goMe": 0,
+    "goAi": 0
+   },
+   {
+    "i": 6,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 7,
+    "goMe": 0,
+    "goAi": 1
+   },
+   {
+    "i": 7,
+    "player": "player",
+    "type": "card",
+    "id": "m02-02",
+    "month": 2,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 7,
+    "goMe": 0,
+    "goAi": 1
+   },
+   {
+    "i": 8,
+    "player": "ai",
+    "type": "pass",
+    "id": "bx1",
+    "month": null,
+    "mode": null,
+    "pick": "m06-01",
+    "p": 0,
+    "a": 8,
+    "goMe": 0,
+    "goAi": 1
+   },
+   {
+    "i": 9,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 8,
+    "goMe": 0,
+    "goAi": 2
+   },
+   {
+    "i": 10,
+    "player": "player",
+    "type": "card",
+    "id": "m02-03",
+    "month": 2,
+    "mode": null,
+    "pick": "m02-02",
+    "p": 0,
+    "a": 8,
+    "goMe": 0,
+    "goAi": 2
+   },
+   {
+    "i": 11,
+    "player": "ai",
+    "type": "pass",
+    "id": "bx2",
+    "month": null,
+    "mode": null,
+    "pick": "m07-01",
+    "p": 0,
+    "a": 10,
+    "goMe": 0,
+    "goAi": 2
+   },
+   {
+    "i": 12,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 10,
+    "goMe": 0,
+    "goAi": 3
+   },
+   {
+    "i": 13,
+    "player": "player",
+    "type": "card",
+    "id": "m03-02",
+    "month": 3,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 10,
+    "goMe": 0,
+    "goAi": 3
+   },
+   {
+    "i": 14,
+    "player": "ai",
+    "type": "shake",
+    "id": "m01-01",
+    "month": 1,
+    "mode": null,
+    "pick": "m02-01",
+    "p": 0,
+    "a": 11,
+    "goMe": 0,
+    "goAi": 3
+   },
+   {
+    "i": 15,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 11,
+    "goMe": 0,
+    "goAi": 4
+   },
+   {
+    "i": 16,
+    "player": "player",
+    "type": "card",
+    "id": "m03-03",
+    "month": 3,
+    "mode": null,
+    "pick": "m03-02",
+    "p": 0,
+    "a": 11,
+    "goMe": 0,
+    "goAi": 4
+   },
+   {
+    "i": 17,
+    "player": "ai",
+    "type": "bomb",
+    "id": null,
+    "month": 8,
+    "mode": null,
+    "pick": "m08-01",
+    "p": 0,
+    "a": 14,
+    "goMe": 0,
+    "goAi": 4
+   },
+   {
+    "i": 18,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 0,
+    "a": 14,
+    "goMe": 0,
+    "goAi": 5
+   },
+   {
+    "i": 19,
+    "player": "player",
+    "type": "card",
+    "id": "m04-03",
+    "month": 4,
+    "mode": null,
+    "pick": "m04-02",
+    "p": 1,
+    "a": 14,
+    "goMe": 0,
+    "goAi": 5
+   },
+   {
+    "i": 20,
+    "player": "ai",
+    "type": "card",
+    "id": "m01-03",
+    "month": 1,
+    "mode": null,
+    "pick": "m01-01",
+    "p": 1,
+    "a": 18,
+    "goMe": 0,
+    "goAi": 5
+   },
+   {
+    "i": 21,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 1,
+    "a": 18,
+    "goMe": 0,
+    "goAi": 6
+   },
+   {
+    "i": 22,
+    "player": "player",
+    "type": "card",
+    "id": "m05-03",
+    "month": 5,
+    "mode": null,
+    "pick": "m05-02",
+    "p": 2,
+    "a": 18,
+    "goMe": 0,
+    "goAi": 6
+   },
+   {
+    "i": 23,
+    "player": "ai",
+    "type": "pass",
+    "id": "bx3",
+    "month": null,
+    "mode": null,
+    "pick": "m03-01",
+    "p": 2,
+    "a": 20,
+    "goMe": 0,
+    "goAi": 6
+   },
+   {
+    "i": 24,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 2,
+    "a": 20,
+    "goMe": 0,
+    "goAi": 7
+   },
+   {
+    "i": 25,
+    "player": "player",
+    "type": "card",
+    "id": "m06-03",
+    "month": 6,
+    "mode": null,
+    "pick": "m06-02",
+    "p": 3,
+    "a": 20,
+    "goMe": 0,
+    "goAi": 7
+   },
+   {
+    "i": 26,
+    "player": "ai",
+    "type": "card",
+    "id": "m01-04",
+    "month": 1,
+    "mode": null,
+    "pick": null,
+    "p": 3,
+    "a": 22,
+    "goMe": 0,
+    "goAi": 7
+   },
+   {
+    "i": 27,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 3,
+    "a": 22,
+    "goMe": 0,
+    "goAi": 8
+   },
+   {
+    "i": 28,
+    "player": "player",
+    "type": "card",
+    "id": "m07-03",
+    "month": 7,
+    "mode": null,
+    "pick": "m07-02",
+    "p": 7,
+    "a": 22,
+    "goMe": 0,
+    "goAi": 8
+   },
+   {
+    "i": 29,
+    "player": "player",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 7,
+    "a": 22,
+    "goMe": 1,
+    "goAi": 8
+   },
+   {
+    "i": 30,
+    "player": "ai",
+    "type": "pass",
+    "id": "bx4",
+    "month": null,
+    "mode": null,
+    "pick": "m04-01",
+    "p": 7,
+    "a": 30,
+    "goMe": 1,
+    "goAi": 8
+   },
+   {
+    "i": 31,
+    "player": "ai",
+    "type": "go",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 7,
+    "a": 30,
+    "goMe": 1,
+    "goAi": 9
+   },
+   {
+    "i": 32,
+    "player": "player",
+    "type": "card",
+    "id": "m12-02",
+    "month": 12,
+    "mode": null,
+    "pick": null,
+    "p": 7,
+    "a": 30,
+    "goMe": 1,
+    "goAi": 9
+   },
+   {
+    "i": 33,
+    "player": "ai",
+    "type": "card",
+    "id": "m12-01",
+    "month": 12,
+    "mode": null,
+    "pick": "m12-02",
+    "p": 7,
+    "a": 44,
+    "goMe": 1,
+    "goAi": 9
+   },
+   {
+    "i": 34,
+    "player": "ai",
+    "type": "stop",
+    "id": null,
+    "month": null,
+    "mode": null,
+    "pick": null,
+    "p": 7,
+    "a": 44,
+    "goMe": 1,
+    "goAi": 9
+   }
+  ],
+  "setup": {
+   "floor": [
+    "m11-01",
+    "m12-03",
+    "m10-01",
+    "m10-02",
+    "m10-04",
+    "m09-01",
+    "m09-02",
+    "m09-03"
+   ],
+   "handPlayer": [
+    "m10-03",
+    "m02-02",
+    "m02-03",
+    "m03-02",
+    "m03-03",
+    "m04-03",
+    "m05-03",
+    "m06-03",
+    "m07-03",
+    "m12-02"
+   ],
+   "handAi": [
+    "bonus1",
+    "bonus2",
+    "m11-02",
+    "m11-03",
+    "m11-04",
+    "m01-01",
+    "m01-03",
+    "m08-03",
+    "m08-04",
+    "m12-01"
+   ],
+   "deck": [
+    "m05-04",
+    "m05-01",
+    "m04-04",
+    "m04-01",
+    "m01-02",
+    "m07-02",
+    "m03-04",
+    "m06-02",
+    "m03-01",
+    "m05-02",
+    "m04-02",
+    "m08-01",
+    "m02-04",
+    "m02-01",
+    "m07-04",
+    "m07-01",
+    "m06-04",
+    "m06-01",
+    "m09-04",
+    "m08-02",
+    "m01-04",
+    "m12-04"
+   ]
+  },
+  "board": {
+   "floor": [
+    {
+     "id": "m11-01",
+     "month": 11,
+     "kind": "gwang",
+     "name": "오동 광",
+     "art": "m11-01"
+    },
+    {
+     "id": "m12-03",
+     "month": 12,
+     "kind": "tti",
+     "name": "비 띠",
+     "art": "m12-03"
+    }
+   ],
+   "peoks": [
+    {
+     "month": 10,
+     "monthName": "단풍",
+     "n": 3,
+     "cards": [
+      {
+       "id": "m10-01",
+       "month": 10,
+       "kind": "yeol",
+       "name": "단풍 열끗",
+       "art": "m10-01"
+      },
+      {
+       "id": "m10-02",
+       "month": 10,
+       "kind": "tti",
+       "name": "단풍 띠",
+       "art": "m10-02",
+       "tti": "cheong"
+      },
+      {
+       "id": "m10-04",
+       "month": 10,
+       "kind": "pi",
+       "name": "단풍 피",
+       "art": "m10-04"
+      }
+     ]
+    },
+    {
+     "month": 9,
+     "monthName": "국화",
+     "n": 3,
+     "cards": [
+      {
+       "id": "m09-01",
+       "month": 9,
+       "kind": "yeol",
+       "name": "국화 열끗",
+       "art": "m09-01"
+      },
+      {
+       "id": "m09-02",
+       "month": 9,
+       "kind": "tti",
+       "name": "국화 띠",
+       "art": "m09-02",
+       "tti": "cheong"
+      },
+      {
+       "id": "m09-03",
+       "month": 9,
+       "kind": "pi",
+       "name": "국화 피",
+       "art": "m09-03"
+      }
+     ]
+    }
+   ],
+   "hands": {
+    "player": 10,
+    "ai": 10
+   },
+   "deck": 22
   }
  }
 };
@@ -4014,14 +4476,23 @@
     return DATA.extreme[0];
   }
   function all() { return DATA.aiFirst.concat(DATA.playerFirst); }
-  function every() { return all().concat(DATA.extreme); }
+  function every() { return all().concat(DATA.extreme, [DATA.bait]); }
+  /* 대국하기 — 22종 + 5광 미끼(쇼케이스 제외) 중 하나를 무작위로 */
+  function randomPreset(rand) {
+    var list = every();
+    var r = typeof rand === 'function' ? rand() : Math.random();
+    var i = Math.floor(r * list.length) % list.length;
+    return list[i];
+  }
   function stages() { return DATA.aiFirst.slice().sort(function (a, b) { return a.stage - b.stage; }); }
 
   var API = {
-    schema: 'pickle-matgo-tazza-presets/3',
-    aiFirst: DATA.aiFirst, playerFirst: DATA.playerFirst, extreme: DATA.extreme, showcase: DATA.showcase,
+    schema: 'pickle-matgo-tazza-presets/4',
+    aiFirst: DATA.aiFirst, playerFirst: DATA.playerFirst, extreme: DATA.extreme,
+    bait: DATA.bait, showcase: DATA.showcase,
     REPERTOIRE: REPERTOIRE,
     pool: pool, byStage: byStage, extremeBoss: extremeBoss, all: all, every: every, stages: stages,
+    randomPreset: randomPreset,
     pickTazzaPreset: pickTazzaPreset
   };
   root.TAZZA = API;

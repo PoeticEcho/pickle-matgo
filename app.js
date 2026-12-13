@@ -468,15 +468,17 @@ function saveLS(key, val) { try { localStorage.setItem(key, JSON.stringify(val))
 
 /* ============================================================
    전설의 타짜 형님 — 숨겨진 도전 모드
-     · 20종 세트(1~10단계 · 선공/후공) + 극한 보스 2종 + 884,736점 쇼케이스
+     · 20종 세트(1~10단계 · 선공/후공) + 극한 보스 2종 + 5광 미끼 + 868,352점 쇼케이스
      · 5연승하면 다음 대국에 타짜 형님이 복수전으로 난입(레퍼토리 5종 순환)
-     · 홈의 타짜 피클 카드를 10초 꾹 누르면 해금(localStorage 저장)
+     · 홈의 타짜 피클 카드를 5초 꾹 누르면 해금(localStorage 저장)
+     · 도전 화면의 '대국하기' — 타짜 23종(5광 미끼 포함) 중 무작위 한 판
+     · 타짜 모드로 시작한 판은 '한 판 더'를 눌러도 타짜 모드로 이어진다(로비로 나가면 해제)
    ============================================================ */
 const LS_UNLOCK = 'pickle_matgo_tajja_unlock';
 const LS_STREAK = 'pickle_matgo_streak';
 const LS_BOSS_CYCLE = 'pickle_matgo_boss_cycle';
 const STREAK_NEED = 5;
-const HOLD_MS = (() => { const m = /[?&]hold=(\d+)/.exec(location.search); return m ? Math.max(150, +m[1]) : 10000; })();
+const HOLD_MS = (() => { const m = /[?&]hold=(\d+)/.exec(location.search); return m ? Math.max(150, +m[1]) : 5000; })();
 function readNum(key, def) {
   try { const n = parseInt(localStorage.getItem(key) || '', 10); return isFinite(n) ? n : def; } catch (e) { return def; }
 }
@@ -486,6 +488,8 @@ let tazzaUnlocked = (() => {
 })();
 let winStreak = Math.max(0, readNum(LS_STREAK, 0));
 let bossCycle = Math.max(0, readNum(LS_BOSS_CYCLE, 0));
+/* 타짜 모드 세션 — '한 판 더'로 다음 판을 시작해도 타짜 판이 풀리지 않는다 */
+let tazzaSession = null;      /* { kind: 'random' } | { kind: 'stage', id } */
 const TAZZA_OK = typeof TAZZA !== 'undefined' && TAZZA && TAZZA.aiFirst;
 /* 다음 대국의 선공 — 이전 판 승자가 선 (없으면 유저 선) */
 function expectedFirst() { return nextFirst === 'ai' ? 'ai' : 'player'; }
@@ -514,26 +518,38 @@ async function showBossIntro(preset) {
   flash('타짜 형님 난입!');
 }
 
-/* ---------- 숨겨진 도전 화면(1~10단계 + 극한 보스 + 쇼케이스) ---------- */
-function stageRow(p, tag) {
+/* ---------- 숨겨진 도전 화면(1~10단계 + 극한 보스 + 5광 미끼 + 쇼케이스) ---------- */
+function stageRow(p, tag, no) {
   return '<button class="stage-row" data-preset="' + esc(p.id) + '">' +
-    '<span class="s-no">' + (p.stage ? p.stage : '👑') + '</span>' +
+    '<span class="s-no">' + esc(no || (p.stage ? p.stage : '👑')) + '</span>' +
     '<span class="s-txt"><b>' + esc(p.title) + '</b><small>' + esc(p.tier || '') + '</small></span>' +
     '<span class="s-go">' + tag + '</span></button>';
+}
+function baitNoteHtml(p) {
+  if (!p) return '';
+  const bm = p.baitMoment || {};
+  const proof = p.postBaitExhaustiveProof || {};
+  return '<div class="bait-note">' +
+    '<b>🎣 5광 미끼 심리전</b> — ' + (bm.turn || 3) + '턴 유저 ' + (bm.playerScore || 7) + '점(4광+홍단) · 손패 ' + (bm.playerRemainingHand || 7) + '장 · 미끼 ' + esc(String(bm.playerBaitCard || '')) + '/' + esc(String(bm.floorBaitCard || '')) + ' · 그때 타짜 ' + (bm.aiScoreAtBaitMoment || 0) + '점·피 ' + (bm.aiPiAtBaitMoment || 0) + '장' +
+    '<span>스톱하면 유저 승리 · <b>1고</b>를 누르면 ' + (proof.verifiedBranches || 480) + '분기 고박 대역전 파산(폭탄·피박·고박 배수)</span></div>';
 }
 function stagesHtml(first) {
   const list = TAZZA.pool(first);
   const ex = TAZZA.extremeBoss(first);
+  const bait = TAZZA.bait;
   const rows = list.slice().sort((a, b) => a.stage - b.stage).map(p => stageRow(p, '도전')).join('');
+  const n = TAZZA.every().length;
   return '<h3>👑 전설의 타짜 형님</h3>' +
-    '<p class="sub">1~10단계 중 골라 도전하세요 — 단계마다 타짜의 패가 다릅니다.<br>“아우님들이 자꾸 기죽어서 내가 직접 왔다”</p>' +
+    '<p class="sub">바로 <b>대국하기</b>로 무작위 타짜와 붙거나, 아래에서 단계를 골라 도전하세요.<br>“아우님들이 자꾸 기죽어서 내가 직접 왔다”</p>' +
+    '<button class="dae-btn" id="randomTazzaBtn">⚔️ 대국하기<small>타짜 ' + n + '종(5광 미끼 포함) 중 무작위 · 쇼케이스 제외</small></button>' +
     '<div class="tz-toggle" id="tzToggle">' +
     '<button class="tz-t' + (first === 'player' ? ' on' : '') + '" data-first="player">유저 선공</button>' +
     '<button class="tz-t' + (first === 'ai' ? ' on' : '') + '" data-first="ai">타짜 선공</button>' +
     '</div>' +
-    '<div class="stage-list">' + rows + '</div>' +
+    '<div class="stage-list scroll" id="stageList">' + rows + '</div>' +
     (ex ? '<div class="stage-sec">번외 · 초장기 난공불락 보스</div><div class="stage-list">' + stageRow(ex, '보스') + '</div>' : '') +
-    '<button class="showcase-btn" id="showcaseBtn">🏆 극한 쇼케이스 · 이론상 최고점 <b>884,736점</b> <small>(16,384배)</small></button>' +
+    (bait ? '<div class="stage-sec">번외 · 심리 난이도</div><div class="stage-list">' + stageRow(bait, '미끼', '🎣') + '</div>' + baitNoteHtml(bait) : '') +
+    '<button class="showcase-btn" id="showcaseBtn">🏆 극한 쇼케이스 · 엔진 합법 최고점 <b>868,352점</b> <small>(16,384배)</small></button>' +
     '<div class="btns"><button class="btn2 ghost" id="tzClose">닫기</button></div>';
 }
 function openTajjaStages(firstOpt) {
@@ -545,6 +561,8 @@ function openTajjaStages(firstOpt) {
       const p = TAZZA.every().filter(x => x.id === b.dataset.preset)[0];
       if (p) pick(p);
     }));
+    const rnd = $('#randomTazzaBtn', sh);
+    if (rnd) rnd.addEventListener('click', () => { closeSheet(); sfx('tap'); startGame({ tazzaRandom: true }); });
     $('#showcaseBtn', sh).addEventListener('click', () => { sfx('tap'); showShowcase(); });
     $('#tzClose', sh).addEventListener('click', () => { sfx('tap'); closeSheet(); });
     $$('.tz-t', sh).forEach(b => b.addEventListener('click', () => {
@@ -556,13 +574,30 @@ function openTajjaStages(firstOpt) {
   };
   bind();
 }
-/* 884,736점(16,384배) 이론상 최고점 — 36단계 타임라인 쇼케이스 */
+/* 868,352점(16,384배) 엔진 합법 극한 쇼케이스 — 36단계 타임라인 + 초기 바닥(뻑 2묶음) */
+function showcaseBoardHtml(d) {
+  const b = d.board || {};
+  const floor = b.floor || [];
+  const peoks = b.peoks || [];
+  if (!floor.length && !peoks.length) return '';
+  const cards = floor.map(c => '<div class="card" data-id="' + esc(c.id) + '">' + cardFace(c) + '</div>').join('');
+  const piles = peoks.map(pk => '<div class="peok-pile sc-pile" data-month="' + pk.month + '" data-n="' + (pk.cards || []).length + '" aria-label="' + esc((pk.monthName || '') + ' 뻑 ' + (pk.cards || []).length + '장') + '">' +
+    (pk.cards || []).map(c => '<div class="card" data-id="' + esc(c.id) + '">' + cardFace(c) + '</div>').join('') +
+    '<span class="peok-tag">뻑</span></div>').join('');
+  const cap = peoks.map(pk => pk.month + '월 ' + (pk.monthName || '') + ' ' + (pk.cards || []).length + '장').join(' · ');
+  const h = b.hands || {};
+  return '<div class="sc-board">' +
+    '<div class="sc-bd-h"><b>초기 배분</b><span>바닥 ' + floor.length + '장 + 3장 묶음 뻑 ' + peoks.length + '개</span></div>' +
+    '<div class="floor sc-floor">' + cards + piles + '</div>' +
+    '<div class="sc-bd-f">유저 ' + (h.player != null ? h.player : 10) + '장 · 타짜 ' + (h.ai != null ? h.ai : 10) + '장 · 더미 ' + (b.deck != null ? b.deck : 22) + '장' +
+    (cap ? ' · 뻑 ' + peoks.length + '묶음(' + esc(cap) + ')' : '') + '</div></div>';
+}
 function showShowcase() {
   if (!TAZZA_OK || !TAZZA.showcase) { toast('쇼케이스 데이터를 불러오지 못했습니다'); return; }
   const d = TAZZA.showcase, r = d.result || {};
   const who = s => (s.who === 'player' ? '피클맨' : s.who === 'ai' ? '타짜' : '–');
   const rows = d.steps.map(s => {
-    const badges = [s.go ? s.go + '고' : '', s.shake ? '흔들' : '', s.bomb ? '폭탄' : ''].filter(Boolean).map(t => '<i>' + t + '</i>').join('');
+    const badges = [s.type === 'go' ? s.label : '', s.type === 'shake' ? '흔들' : '', s.type === 'bomb' ? '폭탄' : ''].filter(Boolean).map(t => '<i>' + esc(t) + '</i>').join('');
     return '<div class="sc-row' + (s.who === 'ai' ? ' ai' : '') + '">' +
       '<span class="sc-i">' + (s.i + 1) + '</span>' +
       '<span class="sc-w">' + esc(who(s)) + '</span>' +
@@ -571,9 +606,10 @@ function showShowcase() {
   }).join('');
   const mults = (r.mults || []).map(m => '<span class="tg">' + esc(m) + ' ×2</span>').join('');
   const body = '<h3>🏆 극한 쇼케이스</h3>' +
-    '<p class="sub">50장 <b>이론상 최고점</b> · ' + d.steps.length + '단계 전 턴 50장 불변식 통과<br>' +
+    '<p class="sub">50장 <b>엔진 합법 최고점</b> · ' + d.steps.length + '단계 전 턴 50장 불변식 통과<br>' +
     '기본 ' + (r.base || 0) + '점 → ' + (r.goN || 0) + '고 ×' + (r.goMult || 1) + ' → <b>총 ' + fmt(r.totalMultiplier || 16384) + '배</b> = <b>' + fmt(d.pts) + '점</b><br>' +
-    '<small>판돈 100원이면 ' + fmt(d.amountAtStake100) + '원 상당 (직접 치는 대국이 아니라 수순 리플레이입니다)</small></p>' +
+    '<small>유저 T9 손패 1장 남기고 합법 1고 → T10 점수 무변동·자동 스톱 미발동 · 판돈 100원이면 ' + fmt(d.amountAtStake100) + '원 상당<br>(직접 치는 대국이 아니라 수순 리플레이입니다)</small></p>' +
+    showcaseBoardHtml(d) +
     (mults ? '<div class="tagline">' + mults + '</div>' : '') +
     '<div class="sc-list">' + rows + '</div>' +
     '<div class="btns"><button class="btn2 ghost" id="scClose">닫기</button></div>';
@@ -1776,6 +1812,7 @@ function renderGameStatic() {
 function goHome() {
   if (S && !S.result) vlogEnd('quit', null);
   if (S) S.over = true;
+  tazzaSession = null;      /* 로비로 나가면 타짜 모드 세션 종료 */
   cancelMove();
   hideGoPop();
   fxClear();
@@ -1789,14 +1826,29 @@ async function startGame(opt) {
   sfx('tap');
   hideGoPop();
   closeSheet();
-  /* 타짜 형님 프리셋 — 5연승 난입이면 레퍼토리에서, 아니면 고른 단계 */
+  /* 타짜 형님 프리셋 — 5연승 난입이면 레퍼토리에서, 아니면 고른 단계
+     · 대국하기(무작위)·단계 선택은 타짜 세션으로 기억한다 — '한 판 더'도 타짜 판으로 이어진다 */
   let preset = (opt && opt.preset) ? opt.preset : null;
   let boss = false;
+  if (preset) {
+    tazzaSession = { kind: 'stage', id: preset.id };
+  } else if (opt && opt.tazzaRandom && TAZZA_OK) {
+    preset = TAZZA.randomPreset();
+    tazzaSession = preset ? { kind: 'random' } : null;
+  } else if (!preset && TAZZA_OK && tazzaSession) {
+    if (tazzaSession.kind === 'stage') {
+      preset = TAZZA.every().filter(p => p.id === tazzaSession.id)[0] || null;
+    } else {
+      preset = TAZZA.randomPreset();
+    }
+    if (!preset) tazzaSession = null;
+  }
   if (!preset && TAZZA_OK && winStreak >= STREAK_NEED) {
     preset = bossPresetFor(expectedFirst(), bossCycle);
     boss = !!preset;
     if (boss) { bossCycle++; writeNum(LS_BOSS_CYCLE, bossCycle); }
   }
+  if (preset) boss = boss || !!(preset.kind === 'boss' || preset.goGrow);
   if (stats.money < settings.stake) {
     stats.money = 10000;
     saveLS(LS_KEY.stats, stats);
@@ -2868,7 +2920,7 @@ function showJokbo() {
 }
 
 /* ---------------- 입력 연결 ---------------- */
-/* ---------- 고수(타짜 피클) 카드 10초 롱프레스 → 숨겨진 모드 해금 ---------- */
+/* ---------- 고수(타짜 피클) 카드 5초 롱프레스 → 숨겨진 모드 해금 ---------- */
 function bindTajjaHold() {
   const grid = $('#oppGrid');
   if (!grid || grid.dataset.holdBound) return;

@@ -235,6 +235,7 @@
                   floor:[id…], handAi:[id…], handPlayer:[id…], deck:[id…](pop 순서),
                   aiPlan:[{type:'card'|'bomb'|'nade'|'shake'|'pass', …}] }
        · 50장(보너스 쌍피 포함)을 그대로 깔아 둔다 — 무작위 배분·섞기 없음
+       · 바닥에 한 달 세 장이 깔리면 그 세 장은 초기 뻑 더미(peoks)로 옮긴다 — 초기 배분 뻑 2개까지 허용
        · deck 배열의 끝이 다음에 뒤집힐 패(deck.pop())
        · aiPlan 은 타짜가 차례마다 둘 수순 — 국면이 어셋나면 남은 수는 타짜 AI(hard)가 고른다
        · call_go: 그 차례 뒤 고를 부른다 / flip_pick: 뒤집은 패가 바닥 두 장과 맞았을 때 가져올 패
@@ -276,10 +277,19 @@
     if (handAi.length !== 10 || handPlayer.length !== 10) throw new Error('preset hands must be 10+10');
     var cnt = {};
     floor.forEach(function (c) { cnt[c.month] = (cnt[c.month] || 0) + 1; });
-    for (var k in cnt) if (cnt[k] >= 3) throw new Error('preset floor has 3 of month ' + k + ' — 뻑 더미 배치는 지원하지 않는다');
     var first = (P.first === 'player' || P.first === 'me') ? 'me' : 'ai';
     var S = blankState(opt ? opt.bonus : true);
     S.deck = deck; S.floor = floor; S.hands = { me: handPlayer, ai: handAi };
+    /* 바닥에 한 달 세 장은 뻑 더미로 — 초기 배분 뻑 2개(9·10월)까지 그대로 깔린다 */
+    var peokMonths = [];
+    for (var pm in cnt) if (cnt[pm] === 3) peokMonths.push(+pm);
+    peokMonths.sort(function (a, b) { return a - b; });
+    peokMonths.forEach(function (m) {
+      var three = S.floor.filter(function (x) { return x.month === m; });
+      S.floor = S.floor.filter(function (x) { return x.month !== m; });
+      S.peoks.push({ month: m, cards: three, by: null, turn: 0 });
+    });
+    for (var k2 in cnt) if (cnt[k2] >= 4) throw new Error('preset floor has 4 of month ' + k2);
     S.turn = first; S.first = first;
     S.preset = P;
     S.presetId = P.id || ('preset-' + (P.no || 1));
@@ -290,6 +300,8 @@
     S.presetIdx = 0;
     S.presetBonusDone = 0;
     S.presetGoFlags = 0;
+    S.presetGoDue = 0;
+    S.presetGoMark = 0;
     S.presetShakeDone = false;
     S.presetMoveDone = false;
     S.presetActiveStep = null;
@@ -308,7 +320,7 @@
     if (!S || !step) return;
     S.presetActiveStep = step;
     S.presetLastStep = step;
-    if (step.call_go) S.presetGoFlags = (S.presetGoFlags || 0) + 1;
+    if (step.call_go) S.presetGoDue = (S.presetGoDue || 0) + 1;   /* 이 차례 뒤 고를 부를 차례 */
     S.presetIdx = (S.presetIdx || 0) + 1;
     S.presetBonusDone = 0;
     S.presetShakeDone = false;
@@ -512,20 +524,26 @@
     }
     return best || aiAction(S, p, 'hard', true);
   }
-  /* 타짜 프리셋의 고/스톱
+  /* 타짜 프리셋의 고/스톱 — 시나리오를 끝까지 밟는다
      · 초장기 보스(goGrow) — 점수가 늘 때마다 고를 부르고 마지막 수순에서 스톱(데이터의 aiGoPolicy)
-     · 그 밖의 프리셋 — 7점이 되면 첫 기회에 칼같이 끊는다(역전 불허) */
+     · 그 밖의 프리셋 — 수순이 남아 있으면 중간에 끊지 않고 고로 이어 간다(1~3고 사다리),
+       수순이 끝나면 그때 스톱한다. call_go 는 그 차례의 고를 미리 예약해 두는 표시.
+     · 스톱은 엔진이 강제하는 경우에만 — 손패 0장(마지막 손패) 또는 고 뒤 점수가 늘지 않아 고도 스톱도 못 할 때
+     유저 승률 0%를 위해 시나리오 고를 끊지 않는다(타짜다운 고 사다리 우선). */
   function presetGoStop(S, p) {
     if (!S) return 'stop';
-    if (scoreDetail(S.captured[p]).total < 7) return 'stop';
-    if (S.preset && S.preset.goGrow) {
-      var stG = presetStep(S);
-      if (!stG || stG.is_final) return 'stop';
-      if (scoreDetail(S.captured[other(p)]).total > 0) return 'stop';   /* 아우님이 점수를 내면 사다리를 끊는다 */
-      if (presetUserMaxNext(S) >= 7) return 'stop';                     /* 다음 차례 7점이면 끊는다 */
-      if (presetNextGain(S, p) < 1) return 'stop';                      /* 다음 수로 점수가 안 늘면 고 뒤에 못 끊는다 */
-      return 'go';
-    }
+    var d = scoreDetail(S.captured[p]);
+    if (d.total < 7) return 'stop';                                  /* 7점 미만 — 계속 */
+    var goN = S.go[p] || 0;
+    if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';          /* 고 뒤 점수 그대로 — 고도 스톱도 불가 */
+    if (!realCount(S, p)) return 'stop';                              /* 낼 손패가 없다 — 엔진 자동 스톱 */
+    var more = !!presetStep(S);                                       /* 아직 밟을 수순이 남았나 */
+    if (S.preset && S.preset.goGrow) return more ? 'go' : 'stop';      /* 보스 — 마지막 수순까지 고 */
+    if (S.presetGoDue > 0) { S.presetGoDue--; S.presetGoMark = S.presetIdx || 0; return 'go'; }  /* 수순이 부른 고 */
+    /* 수순에 아직 고(call_go)가 남았으면 그 고까지 중간에 끊지 않는다(수순 진행 단위로만) */
+    var plan = S.presetPlan || [], futureGo = false;
+    for (var i = S.presetIdx || 0; i < plan.length; i++) if (plan[i].call_go) { futureGo = true; break; }
+    if (futureGo && more && (S.presetIdx || 0) > (S.presetGoMark || 0)) { S.presetGoMark = S.presetIdx; return 'go'; }
     return 'stop';
   }
   /* 다음 타짜 차례에 늘어날 점수(고를 부를지 판단할 때 쓴다) */

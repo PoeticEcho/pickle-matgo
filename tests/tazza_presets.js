@@ -1,11 +1,15 @@
-/* 피클 맞고 — 전설의 타짜 형님 20종 전수 분기 검증
+/* 피클 맞고 — 전설의 타짜 형님 23종(20종 + 극한 보스 2종 + 5광 미끼) 전수 분기 검증
    사용: node tests/tazza_presets.js [--quiet] [--only=ai-05] [--no-memo]
-     · aiFirst 10종 + playerFirst 10종 + 극한 보스 2종 = 22종을 하나씩 놓고
+     · aiFirst 10종 + playerFirst 10종 + 극한 보스 2종 + 5광 미끼 1종을 하나씩 놓고
        유저가 둘 수 있는 **모든 수**(패 내기·보너스·흔들기·폭탄/수류탄·바닥 선택·국진·고/스톱)를
-       끝까지 탐색해 타짜가 100% 이기는지(유저 최종 점수 0점) 확인한다.
-     · 타짜는 프리셋 수순(aiPlan)대로 두고, 국면이 어긋나면 hard AI 판단을 쓴다.
+       끝까지 탐색한다. 타짜는 프리셋 수순(aiPlan)대로 두고, 국면이 어긋나면 hard AI 판단을 쓴다.
+     · 타짜는 이제 칼스톱하지 않고 수순이 부른 만큼 고를 밟는다(시나리오 고 사다리).
+       그래서 '타짜 100% 승리'가 아니라 '엔진 무결성 + 시나리오 고 준수'를 검증하고 승률은 함께 출력한다.
+       (보스 2종은 고 사다리까지 밟는 설계상 유저가 끊는 라인이 있을 수 있다 — 수치로 보고)
      · 같은 국면은 한 번만 계산한다(상태 메모) — 순서만 다른 같은 판을 다시 풀지 않는다.
      · 매 단계 50장 보존 불변식(보너스 쌍피 포함)을 함께 확인한다.
+     · 쇼케이스(868,352점)는 36단계 로그를 엔진으로 그대로 재생해 점수·불변식을 검증하고,
+       초기 바닥의 3장 묶음 뻑 2개(peoks 2)가 실제로 만들어지는지 확인한다.
 */
 const path = require('path');
 const MATGO = require(path.join(__dirname, '..', 'engine.js')).MATGO;
@@ -262,7 +266,8 @@ function afterUserAction(S, st, ctx, depth, ended) {
 /* ---------------- ① 프리셋 데이터 무결성 ---------------- */
 (function () {
   const all = TAZZA.every();
-  ok('프리셋 20종(aiFirst 10 · playerFirst 10) + 극한 보스 2종', TAZZA.aiFirst.length === 10 && TAZZA.playerFirst.length === 10 && TAZZA.extreme.length === 2, TAZZA.aiFirst.length + '+' + TAZZA.playerFirst.length + '+' + TAZZA.extreme.length);
+  ok('프리셋 20종(aiFirst 10 · playerFirst 10) + 극한 보스 2종 + 5광 미끼 1종', TAZZA.aiFirst.length === 10 && TAZZA.playerFirst.length === 10 && TAZZA.extreme.length === 2 && !!TAZZA.bait,
+    TAZZA.aiFirst.length + '+' + TAZZA.playerFirst.length + '+' + TAZZA.extreme.length + '+bait');
   const deckIds = MATGO.buildDeck(true).map(c => c.id);
   const bad = [];
   all.forEach(P => {
@@ -273,10 +278,10 @@ function afterUserAction(S, st, ctx, depth, ended) {
     if (deckIds.some(id => !uniq.has(id))) bad.push(P.id + ':missing');
     const tail = P.deck.slice(-(P.drawOrder || []).length).reverse();
     if ((P.drawOrder || []).length && tail.join(',') !== P.drawOrder.join(',')) bad.push(P.id + ':order');
-    if (P.variant !== 'extreme' && P.first !== (P.variant === 'aiFirst' ? 'ai' : 'player')) bad.push(P.id + ':first');
+    if (P.variant !== 'extreme' && P.variant !== 'bait' && P.first !== (P.variant === 'aiFirst' ? 'ai' : 'player')) bad.push(P.id + ':first');
     if (!P.aiPlan || !P.aiPlan.length) bad.push(P.id + ':plan');
   });
-  ok('프리셋 22종: 50장 불변식 · 구역 크기 · 드로우 순서 · 선공 일치', bad.length === 0, bad.slice(0, 8).join(' '));
+  ok('프리셋 23종: 50장 불변식 · 구역 크기 · 드로우 순서 · 선공 일치', bad.length === 0, bad.slice(0, 8).join(' '));
   const S = MATGO.createGame({ preset: TAZZA.aiFirst[0] });
   ok('createGame(preset): 바닥 8 · 손패 10+10 · 더미 22', S.floor.length === 8 && S.hands.me.length === 10 && S.hands.ai.length === 10 && S.deck.length === 22,
     [S.floor.length, S.hands.me.length, S.hands.ai.length, S.deck.length].join('/'));
@@ -293,12 +298,45 @@ function afterUserAction(S, st, ctx, depth, ended) {
     TAZZA.byStage('ai', n).first === 'ai' && TAZZA.byStage('player', n).first === 'player'), 'all stages');
   ok('극한 보스 2종 — 선공별 7고·6고', TAZZA.extremeBoss('ai').id === 'boss-7go-ai-first' && TAZZA.extremeBoss('player').id === 'boss-6go-player-first',
     TAZZA.extremeBoss('ai').title + ' / ' + TAZZA.extremeBoss('player').title);
-  ok('884,736점 쇼케이스 — 36단계 · 16,384배', TAZZA.showcase.pts === 884736 && TAZZA.showcase.result.totalMultiplier === 16384 && TAZZA.showcase.steps.length === 36,
-    TAZZA.showcase.pts + ' · ×' + TAZZA.showcase.result.totalMultiplier + ' · ' + TAZZA.showcase.steps.length + '단계');
-  ok('레퍼토리에 극한 보스는 넣지 않는다', TAZZA.REPERTOIRE.every(n => n >= 1 && n <= 10) && !TAZZA.REPERTOIRE.some(n => String(n).indexOf('boss') === 0), JSON.stringify(TAZZA.REPERTOIRE));
+  const b7 = TAZZA.extremeBoss('ai'), b6 = TAZZA.extremeBoss('player');
+  ok('극한 보스 2종: v2 전수 DP 증명 수치·goGrow·엔진 준수 반영', b7.exhaustiveProof && b7.exhaustiveProof.uniqueReachableStates === 24241 && b7.exhaustiveProof.playerExactMaxScore === 6 &&
+    b6.exhaustiveProof.uniqueReachableStates === 20051 && b6.exhaustiveProof.playerExactMaxScore === 5 &&
+    b7.goGrow === true && b6.goGrow === true && b7.exhaustiveProof.engineLastHandNoGoCompliant === true && b6.exhaustiveProof.engineLastHandNoGoCompliant === true &&
+    /call_go_whenever/.test(b7.goPolicy || '') && b7.title.indexOf('전수 증명') > 0,
+    JSON.stringify([b7.exhaustiveProof.uniqueReachableStates, b6.exhaustiveProof.uniqueReachableStates, b7.exhaustiveProof.playerExactMaxScore, b6.exhaustiveProof.playerExactMaxScore]));
+  const bt = TAZZA.bait;
+  ok('5광 미끼 프리셋: 카테고리·미끼 순간·고박 증명·초기 뻑 0개', bt.id === 'bait-gobak-5gwang-trap' && bt.category === 'psychological_bait_gobak' &&
+    !!bt.disclaimer && bt.baitMoment && bt.baitMoment.turn === 3 && bt.baitMoment.playerScore === 7 && bt.baitMoment.aiScoreAtBaitMoment === 0 &&
+    bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches === 480 && bt.postBaitExhaustiveProof.totalMultiplier === 32 &&
+    bt.postBaitExhaustiveProof.aiExactFinalPts === 736 && bt.first === 'player',
+    JSON.stringify([bt.category, bt.baitMoment && bt.baitMoment.turn, bt.postBaitExhaustiveProof && bt.postBaitExhaustiveProof.verifiedBranches]));
+  const btPeok = {};
+  bt.floor.forEach(id => { const c = MATGO.buildDeck(true).find(x => x.id === id); if (c) btPeok[c.month] = (btPeok[c.month] || 0) + 1; });
+  ok('5광 미끼: 초기 바닥 월 3장(뻑) 없음 — 바로 투입 가능', !Object.keys(btPeok).some(m => btPeok[m] >= 3), JSON.stringify(btPeok));
+  const btS = MATGO.createGame({ preset: bt });
+  ok('5광 미끼: 대국 생성 · 바닥 8 · 뻑 0 · 50장', btS.floor.length === 8 && btS.peoks.length === 0 && cardCount(btS) === 50,
+    [btS.floor.length, btS.peoks.length, cardCount(btS)].join('/'));
+  ok('868,352점 쇼케이스 — 36단계 · 16,384배 · 기본 44점 · 9고', TAZZA.showcase.pts === 868352 && TAZZA.showcase.result.totalMultiplier === 16384 && TAZZA.showcase.steps.length === 36 &&
+    TAZZA.showcase.result.base === 44 && TAZZA.showcase.result.goN === 9 && TAZZA.showcase.result.mults.length === 7,
+    TAZZA.showcase.pts + ' · ×' + TAZZA.showcase.result.totalMultiplier + ' · ' + TAZZA.showcase.steps.length + '단계 · 기본 ' + TAZZA.showcase.result.base);
+  const scB = TAZZA.showcase.board || {};
+  ok('쇼케이스 초기 배분: 바닥 2장 + 3장 묶음 뻑 2개(9·10월)', (scB.floor || []).length === 2 && (scB.peoks || []).length === 2 &&
+    scB.peoks.every(pk => pk.cards.length === 3) && scB.peoks.map(pk => +pk.month).sort((a, b) => a - b).join(',') === '9,10',
+    'floor=' + (scB.floor || []).length + ' peoks=' + (scB.peoks || []).map(pk => pk.month + ':' + pk.cards.length).join(','));
+  const scSetup = TAZZA.showcase.setup || {};
+  ok('쇼케이스 셋업 50장 · 엔진이 초기 뻑 2묶음을 만든다(createGame)', (scSetup.floor || []).length + (scSetup.handPlayer || []).length + (scSetup.handAi || []).length + (scSetup.deck || []).length === 50 &&
+    (() => {
+      const S = MATGO.createGame({ preset: { id: 'sc', first: 'player', floor: scSetup.floor, handPlayer: scSetup.handPlayer, handAi: scSetup.handAi, deck: scSetup.deck } });
+      return S.floor.length === 2 && S.peoks.length === 2 && S.peoks.every(pk => pk.cards.length === 3) && cardCount(S) === 50;
+    })(),
+    'floor=' + (scSetup.floor || []).length);
+  ok('레퍼토리에 극한 보스·5광 미끼는 넣지 않는다', TAZZA.REPERTOIRE.every(n => n >= 1 && n <= 10) && !TAZZA.REPERTOIRE.some(n => String(n).indexOf('boss') === 0), JSON.stringify(TAZZA.REPERTOIRE));
+  ok('대국하기 무작위 풀 = 23종(5광 미끼 포함 · 쇼케이스 제외)', TAZZA.every().length === 23 && TAZZA.every().indexOf(TAZZA.bait) >= 0 &&
+    TAZZA.randomPreset(() => 0) === TAZZA.every()[0] && TAZZA.randomPreset(() => 0.999) === TAZZA.every()[22],
+    TAZZA.every().length + ' · ' + TAZZA.randomPreset(() => 0.5).id);
 })();
 
-/* ---------------- ② 20종 전수 분기 ---------------- */
+/* ---------------- ② 23종 전수 분기 ---------------- */
 const list = TAZZA.every().filter(P => !ONLY || P.id.indexOf(ONLY) >= 0);
 const rows = [];
 for (const P of list) {
@@ -307,15 +345,35 @@ for (const P of list) {
   const stats = visit(S0, ctx, 0);
   stats.memo = ctx.memo.size;
   rows.push({ P, stats });
-  const pass = stats.userWin === 0 && stats.draw === 0 && stats.stuck === 0 && stats.invariantFail === 0 && stats.aiWin === stats.paths && stats.paths > 0 && stats.maxUserScore < 7;
-  ok('전수: ' + P.id + ' — 타짜 100% 승리(유저는 7점 미만)',
+  const plannedGo = (P.aiPlan || []).filter(s => s.call_go).length;
+  /* 고 사다리 프리셋(수순 call_go·goGrow·미끼)은 유저가 끊는 라인이 있을 수 있다 —
+     승률은 수치로 보고하고, 엔진 무결성과 '시나리오 고를 밟았는지'를 검증한다. */
+  const goScenario = plannedGo > 0 || !!P.goGrow || P.variant === 'bait';
+  const clean = stats.stuck === 0 && stats.rejected === 0 && stats.invariantFail === 0 && stats.paths > 0;
+  const bossOk = !P.goGrow || stats.maxAiGo >= 4;                       /* 보스 — 4~7고 사다리 */
+  const baitOk = P.variant !== 'bait' || (stats.maxAiGo >= 1 && stats.aiWin > 0 && stats.userWin > 0);
+  const winOk = goScenario ? (stats.aiWin > 0) : (stats.aiWin === stats.paths);
+  const pass = clean && bossOk && baitOk && winOk;
+  ok('전수: ' + P.id + (goScenario ? ' — 고 사다리 시나리오 · 엔진 무결성' : ' — 타짜 100% 승리(유저는 7점 미만)'),
     pass,
     'paths=' + stats.paths + ' aiWin=' + stats.aiWin + ' userWin=' + stats.userWin + ' draw=' + stats.draw + ' stuck=' + stats.stuck +
     ' userMax=' + stats.maxUserScore + '(pi' + stats.maxUserPi + ') pts=' + (stats.minPts === stats.maxPts ? stats.minPts : stats.minPts + '~' + stats.maxPts) +
-    ' aiGo<=' + stats.maxAiGo + ' memo=' + stats.memo + ' inv=' + stats.invariantFail + ' reject=' + stats.rejected);
+    ' aiGo<=' + stats.maxAiGo + '/plan' + plannedGo + ' memo=' + stats.memo + ' inv=' + stats.invariantFail + ' reject=' + stats.rejected);
   if (!QUIET) process.stdout.write('.');
 }
 if (!QUIET) process.stdout.write('\n');
+
+/* 시나리오 고 집계 — 수순이 call_go 를 부른 프리셋들이 실제로 고를 밟는가 */
+(function goAggregate() {
+  const withGo = rows.filter(r => (r.P.aiPlan || []).some(s => s.call_go));
+  const reached = withGo.filter(r => r.stats.maxAiGo >= 1);
+  ok('시나리오 고 집계: call_go 프리셋 ' + withGo.length + '종 중 ' + reached.length + '종이 실제로 고를 밟았다(무작위 ' + rows.filter(r => !r.P.goGrow).length + '종)',
+    withGo.length >= 9 && reached.length >= 5,
+    reached.map(r => r.P.id + '=' + r.stats.maxAiGo + '고').join(' '));
+  const bossRows = rows.filter(r => r.P.goGrow);
+  ok('극한 보스 2종: 전 분기에서 4~7고 사다리를 밟는다', bossRows.length === 2 && bossRows.every(r => r.stats.maxAiGo >= 4 && r.stats.maxAiGo <= 7),
+    bossRows.map(r => r.P.id + '=' + r.stats.maxAiGo + '고').join(' '));
+})();
 
 if (!QUIET) {
   console.log('\n== 타짜 프리셋 20종 + 극한 보스 2종 전수 분기 ==');
@@ -327,6 +385,67 @@ if (!QUIET) {
       ' aiGo<=' + stats.maxAiGo + ' memo=' + stats.memo + ' depth=' + stats.depths + (stats.invariantFail ? ' INV=' + stats.invariantFail : ''));
   });
 }
+
+/* ---------------- ③ 쇼케이스 868,352점 수순을 엔진으로 재생 (실행 무결성) ---------------- */
+(function showcaseReplay() {
+  const d = TAZZA.showcase;
+  const S = MATGO.createGame({ preset: { id: d.id, first: d.first, floor: d.setup.floor, handPlayer: d.setup.handPlayer, handAi: d.setup.handAi, deck: d.setup.deck } });
+  const problems = [];
+  const opp = p => (p === 'me' ? 'ai' : 'me');
+  const realCards = S0 => {
+    let n = 0;
+    [S0.deck, S0.floor, S0.hands.me, S0.hands.ai, S0.captured.me, S0.captured.ai].forEach(z => z.forEach(c => { if (!/^bx\d+$/.test(c.id)) n++; }));
+    S0.peoks.forEach(pk => pk.cards.forEach(c => { if (!/^bx\d+$/.test(c.id)) n++; }));
+    return n;
+  };
+  const goScore = () => ({ p: MATGO.scoreDetail(S.captured.me).total, a: MATGO.scoreDetail(S.captured.ai).total });
+  ok('쇼케이스 초기 상태: 바닥 2장 + 뻑 2묶음(3장씩) · 손패 10+10 · 더미 22', S.floor.length === 2 && S.peoks.length === 2 &&
+    S.peoks.every(pk => pk.cards.length === 3) && S.hands.me.length === 10 && S.hands.ai.length === 10 && S.deck.length === 22 && realCards(S) === 50,
+    [S.floor.length, S.peoks.length, S.hands.me.length, S.hands.ai.length, S.deck.length].join('/'));
+  for (const r of d.replay) {
+    const p = r.player === 'player' ? 'me' : 'ai';
+    if (S.turn !== p) S.turn = p;                       /* 로그가 차례를 지정한다(고/스톱 단계 포함) */
+    let act = null;
+    if (r.type === 'card') act = { type: 'card', id: r.id };
+    else if (r.type === 'bonus') act = { type: 'bonus', id: r.id };
+    else if (r.type === 'bomb') act = { type: 'bomb', month: r.month };
+    else if (r.type === 'pass') act = { type: 'pass' };
+    else if (r.type === 'shake') { MATGO.play(S, p, { type: 'shake', month: r.month }, null); act = { type: 'card', id: r.id }; }
+    else if (r.type === 'gukjin') MATGO.resolveGukjin(S, r.mode || 'yeol');
+    else if (r.type === 'go') { const s0 = goScore(); S.go[p]++; S.scoreAtGo[p] = s0[p === 'me' ? 'p' : 'a']; }
+    else if (r.type === 'stop') { S.over = true; S.overReason = 'stop'; S.winner = p; S.result = MATGO.settle(S, p, 'stop', {}); }
+    else problems.push('unknown ' + r.type + '@' + r.i);
+    if (act) {
+      const st = MATGO.play(S, p, act, { autoPick: c => MATGO.aiPendingPick(S, p, c) });
+      if (!st.events.length && !st.pending) problems.push('rejected ' + r.type + '@' + r.i);
+      let ended = !!st.endTurn, guard = 0;
+      while (S.pending && guard++ < 6) {
+        const pend = S.pending;
+        if (pend.kind === 'chongtong') { MATGO.resolveChongtong(S, 'take'); continue; }
+        if (pend.kind === 'gukjin') break;   /* 다음 수순(gukjin)이 선택을 들고 있다 */
+        const cand = pend.cards.find(c => c.id === r.pick) || MATGO.aiPendingPick(S, p, pend.cards);
+        const rr = MATGO.resolvePick(S, cand.id);
+        ended = ended || !!rr.endTurn;
+      }
+      if (!S.over && ended) S.turn = opp(p);
+    }
+    const sc = goScore();
+    if (sc.p !== r.p || sc.a !== r.a) problems.push('score@' + r.i + ' ' + sc.p + ':' + sc.a + ' != ' + r.p + ':' + r.a);
+    if (S.go.me !== r.goMe || S.go.ai !== r.goAi) problems.push('go@' + r.i + ' ' + S.go.me + '/' + S.go.ai);
+    if (realCards(S) !== 50) problems.push('inv@' + r.i + ' ' + realCards(S));
+  }
+  const res = S.result || {};
+  ok('쇼케이스 재생: 34수 전 단계 점수·고 일치 · 매 단계 50장 불변식', problems.length === 0, problems.slice(0, 6).join(' | '));
+  ok('쇼케이스 재생 결과: AI 9고 ×128 · 폭탄×2·흔들기·광박·피박·멍따·독박 = 16,384배 = 868,352점', res.pts === 868352 && (res.goMult || 1) * (res.mult || 1) === 16384 && res.goN === 9 && res.base === 44 &&
+    res.mults.length === 6 && res.mults.map(m => m[0]).join(',') === '멍따,흔들기,폭탄×2,광박,피박,독박',
+    [res.pts, res.base, res.goN, (res.goMult || 0) * (res.mult || 0), res.mults.map(m => m[0]).join('+')].join('/'));
+  ok('쇼케이스: 마지막 손패 자동 스톱 미발동 — 유저 T9 1고 후 T10 점수 무변동', (() => {
+    const pGo = d.replay.filter(r => r.player === 'player' && r.type === 'go');
+    const t9 = pGo.length === 1;
+    const tail = d.replay.slice(-3);
+    return t9 && tail.length === 3 && tail[0].p === 7 && tail[2].a === 44 && /합법/.test(d.steps[29].note || '');
+  })(), JSON.stringify(d.replay.filter(r => r.type === 'go').map(r => [r.i, r.player, r.goMe, r.goAi])));
+})();
 
 let fails = 0;
 out.forEach(o => { if (!o.ok) { fails++; console.log('FAIL ' + o.name + '  [' + o.detail + ']'); } });

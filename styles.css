@@ -949,6 +949,7 @@ body.pop-open #toast.on{transform:translate(-50%,0);}
 }
 .tz-t.on{background:linear-gradient(180deg,#3a6a52,#22493a); border-color:rgba(255,220,150,.6); color:#fff3cf; font-weight:700;}
 .stage-list{display:flex; flex-direction:column; gap:4px;}
+.stage-list.scroll{max-height:26vh; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding-right:2px;}
 .stage-row{
   display:flex; align-items:center; gap:8px; width:100%; text-align:left;
   padding:5px 8px; border-radius:9px; background:rgba(255,255,255,.045);
@@ -983,3 +984,38 @@ body.pop-open #toast.on{transform:translate(-50%,0);}
 .sc-s{font-family:var(--font-mono); color:#f4dda8; font-size:10.5px;}
 .sc-b{display:flex; gap:2px;}
 .sc-b i{font-style:normal; font-size:9px; padding:1px 4px; border-radius:999px; background:rgba(255,150,90,.18); color:#ffc79a;}
+/* 대국하기 — 타짜 모달 대표 CTA */
+.dae-btn{
+  width:100%; margin:2px 0 8px; padding:9px 8px; border-radius:11px; color:#2a1206;
+  display:flex; align-items:center; justify-content:center; gap:7px; flex-wrap:wrap;
+  background:linear-gradient(180deg,#ffd27a,#d6812f); border:1px solid rgba(255,232,180,.85);
+  font-family:var(--font-title); font-size:14px; box-shadow:0 4px 14px rgba(214,129,47,.28);
+}
+.dae-btn small{font-family:var(--font-sans); font-size:9.5px; opacity:.72;}
+.dae-btn:active{transform:translateY(1px);}
+/* 5광 미끼 — 심리 난이도 안내 */
+.bait-note{
+  margin:4px 0 6px; padding:6px 8px; border-radius:8px; font-size:9.5px; line-height:1.5;
+  color:#d8c9a8; background:rgba(120,70,190,.12); border:1px solid rgba(170,120,240,.28);
+}
+.bait-note b{color:#e6c6ff; font-weight:400;}
+.bait-note span{display:block; color:#a99c82; margin-top:1px;}
+.bait-note span b{color:#ffbe7a;}
+/* 쇼케이스 초기 배분 보드 — 바닥 + 3장 묶음 뻑 */
+.sc-board{
+  margin:6px 0 8px; padding:7px 8px 6px; border-radius:10px;
+  background:radial-gradient(120% 140% at 50% 0%,rgba(46,92,72,.5),rgba(18,32,24,.72));
+  border:1px solid rgba(160,210,170,.22);
+}
+.sc-bd-h{display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:5px;}
+.sc-bd-h b{font-family:var(--font-title); font-size:11px; color:#cdeccf; font-weight:400;}
+.sc-bd-h span{font-size:9px; color:#9fb5a7;}
+.sc-floor{--cw:50px; --fs:1; grid-template-columns:repeat(4,calc(var(--cw) * var(--fs))); gap:6px 11px; justify-content:center;}
+.sc-floor .peok-pile .card:nth-child(2){transform:translate(4px,4px);}
+.sc-floor .peok-pile .card:nth-child(3){transform:translate(8px,8px);}
+.sc-floor .peok-tag{font-size:8px; padding:0 4px; bottom:-3px;}
+.sc-bd-f{margin-top:5px; font-size:9px; color:#9fb5a7; text-align:center;}
+@media (min-width:900px){
+  .sc-floor{--cw:58px;}
+  .sc-bd-f{font-size:10px;}
+}
