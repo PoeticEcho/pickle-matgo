@@ -370,7 +370,7 @@ TEST_C = r"""() => {  const setPi = (n) => {
     const h6 = __pull('m06-04'); S.hands.me.push(h6); MATGO.sortHand(S.hands.me);
     /* setPi 가 손패의 피·쌍피를 모두 걷어 가면 손패가 0장이 되어 '마지막 손패 판쓸이(피 안 뺏기)'가 된다.
        이검증은 일반 턴의 판쓸이를 보는 것이므로, 손패가 비었으면 김짝(열극) 한 장을 남겨 일반 턴으로 만든다. */
-    if (MATGO.realCount(S, 'me') === 0) {
+    if (MATGO.realCount(S, 'me') <= 1) {
       const spare = __pull('m11-01') || __pull('m12-02') || __pull('m10-01');
       if (spare) S.hands.me.push(spare);
     }

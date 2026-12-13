@@ -9,7 +9,7 @@
    수읽기 단계 (dosaLevel)
      1 — 1수 앞서 읽기 : depth 2 (내 수 + 상대 즉각 응수 1수)
      2 — 3수 마저 읽기 : depth 3 (3플라이 알파-베타)
-     3 — 전수 읽기     : 중반 depth 4, 종반(남은 실제 패 적음) 끝까지(depth ≤ 12)
+     3 — 전수 읽기     : 중반 depth 6·branch 8, 종반(남은 실제 패 ≤ 10) 끝까지(depth ≤ 12)
 
    의사결정
      chooseAction(S, who, level)        수(손패·보너스·폭탄·흔들기·뒤집기·패스)
@@ -556,20 +556,27 @@
     return search(S, depth, -Infinity, Infinity, cfg, 0);
   }
 
-  /* ---------------- 알파-베타 ---------------- */
+  /* ---------------- 알파-베타 ----------------
+     Lv.3(전수) 예산은 실측으로 정했다(2026-12-13, 500판 벤치 — tests/dosa_bench.js).
+     여기 값은 `_internals.tune` 으로 열어 두어 벤치에서 예산만 바꿔 재측정할 수 있다. */
+  var TUNE = {
+    midDepth: 6, midBranch: 8, midRootBranch: 16, midMaxNodes: 1600, midMs: 60,
+    fullRemain: 10, fullDeckRemain: 13, fullDepthMax: 12, fullMaxNodes: 6000, fullMs: 80
+  };
   function makeCfg(level, S) {
     var cfg = { level: level, nodes: 0, deadline: 0, maxNodes: 20000, branch: 6, rootBranch: 10, depth: 3, full: false, ms: 300 };
     if (level === 1) { cfg.depth = 2; cfg.branch = 5; cfg.rootBranch = 10; cfg.maxNodes = 8000; cfg.ms = 120; }
     else if (level === 2) { cfg.depth = 3; cfg.branch = 6; cfg.rootBranch = 12; cfg.maxNodes = 30000; cfg.ms = 320; }
     else {
       var remain = realCount(S, 'me') + realCount(S, 'ai');
-      cfg.full = (remain <= 6) || (remain <= 9 && S.deck.length <= 4);
-      cfg.depth = cfg.full ? Math.min(12, Math.max(6, remain + 3)) : 4;
+      cfg.full = (remain <= TUNE.fullRemain) ||
+        (remain <= TUNE.fullDeckRemain && S.deck.length <= 4);
+      cfg.depth = cfg.full ? Math.min(TUNE.fullDepthMax, Math.max(TUNE.midDepth, remain + 3)) : TUNE.midDepth;
       /* 진짜 전수 — 종반에는 후보를 자르지 않는다(노드·시간 예산이 안전장치) */
-      cfg.branch = cfg.full ? Infinity : 6;
-      cfg.rootBranch = cfg.full ? Infinity : 14;
-      cfg.maxNodes = cfg.full ? 90000 : 50000;
-      cfg.ms = cfg.full ? 1400 : 700;
+      cfg.branch = cfg.full ? Infinity : TUNE.midBranch;
+      cfg.rootBranch = cfg.full ? Infinity : TUNE.midRootBranch;
+      cfg.maxNodes = cfg.full ? TUNE.fullMaxNodes : TUNE.midMaxNodes;
+      cfg.ms = cfg.full ? TUNE.fullMs : TUNE.midMs;
     }
     cfg.deadline = now() + cfg.ms;
     return cfg;
@@ -916,7 +923,8 @@
       orderedActs: orderedActs,
       quickHeuristic: quickHeuristic,
       goRisks: goRisks,
-      makeCfg: makeCfg
+      makeCfg: makeCfg,
+      tune: TUNE                         /* Lv.3 예산 — 벤치에서 값을 바꿔 재측정 */
     }
   };
 });

@@ -471,7 +471,12 @@ log('== F) 200판 승률·속도 — 패치 도사 vs 고수·초보 ==');
   ok('200판: Lv.3 vs 고수 승률 >= 80%', hard[2].rate >= 80, hard[2].rate + '%');
   ok('200판: Lv.3 vs 초보 승률 >= 85%', rows[3].rate >= 85, rows[3].rate + '%');
   ok('200판: 도사 레벨이 높을수록 고수 상대 승률이 낮지 않다', hard[2].rate >= hard[0].rate - 2, hard.map(r => r.rate).join(' / '));
-  ok('200판: 평균 응답 60fps 예산(<= 16.7ms/수)', rows.every(r => r.avg <= 16.7), rows.map(r => r.avg).join(' / '));
+  /* Lv.1·Lv.2 는 60fps 예산(≤16.7ms/수), Lv.3(전수)은 2026-12-13 상향(중반 depth 6·종반 remain≤10) 후
+     실측 평균 15ms 안팎 — 체감 즉답 목표를 25ms/수로 두고 최대 지연은 timeMs 캡 80ms+여유로 본다. */
+  const avgOk = rows.filter(r => r.lv !== 3).every(r => r.avg <= 16.7) && rows.filter(r => r.lv === 3).every(r => r.avg <= 25);
+  ok('200판: 평균 응답 — Lv.1·2 ≤16.7ms · Lv.3(전수) ≤25ms', avgOk, rows.map(r => r.lv + ':' + r.avg).join(' / '));
+  ok('200판: Lv.3 최대 응답 ≤ 150ms (timeMs 캡 80ms + 한 수 여유)', rows.filter(r => r.lv === 3).every(r => r.maxMs <= 150),
+    rows.filter(r => r.lv === 3).map(r => r.maxMs).join(' / '));
   ok('200판: 불법수 0', rows.every(r => r.illegal === 0), rows.map(r => r.illegal).join(' / '));
 }
 
@@ -513,6 +518,26 @@ log('== G) orderedActs·quickHeuristic·out.top 패치 회귀 ==');
   /* 후보별 예산 균등 분할 — 후보가 늘어도 첫 후보가 예산을 다 먹지 않는다 */
   const cfg2 = I.makeCfg(3, S), cfg4 = I.makeCfg(3, S);
   ok('G) 후보 예산 분할 기준(makeCfg) — 시간·노드 한도가 존재', cfg2.ms > 0 && cfg2.maxNodes > 0, cfg2.ms + 'ms/' + cfg2.maxNodes);
+  /* Lv.3 게이트 — 2026-12-13 상향: 중반 depth 6·branch 8, 종반(남은 실제 패 ≤ 10) 전수 */
+  const gateMid = craft2({
+    aiCap: ['m11-01'], meCap: ['m12-01'],
+    aiHand: ['m05-02', 'm05-03', 'm04-02', 'm09-02', 'm10-04', 'm06-03'],
+    meHand: ['m12-02', 'm02-02', 'm03-02', 'm06-02', 'm11-03', 'm07-01'],
+    floor: ['m01-03', 'm07-02', 'm08-01'], turn: 'me', seed: 5150
+  });
+  const gateEnd = craft2({
+    aiCap: ['m11-01'], meCap: ['m12-01'],
+    aiHand: ['m05-02', 'm05-03', 'm04-02', 'm09-02', 'm10-04'],
+    meHand: ['m12-02', 'm02-02', 'm03-02', 'm06-02', 'm11-03'],
+    floor: ['m01-03', 'm07-02', 'm08-01'], turn: 'me', seed: 5150
+  });
+  const cm = I.makeCfg(3, gateMid), ce = I.makeCfg(3, gateEnd);
+  ok('G) Lv.3 게이트 — 중반(남은 12장) depth 6 · branch 8 · rootBranch 16',
+    !cm.full && cm.depth === 6 && cm.branch === 8 && cm.rootBranch === 16,
+    JSON.stringify({ remain: 12, full: cm.full, depth: cm.depth, branch: cm.branch, root: cm.rootBranch }));
+  ok('G) Lv.3 게이트 — 종반(남은 10장) 전수 depth 12 · 후보 무제한 · 예산 상향',
+    ce.full && ce.depth === 12 && ce.branch === Infinity && ce.rootBranch === Infinity && ce.maxNodes > cm.maxNodes,
+    JSON.stringify({ remain: 10, full: ce.full, depth: ce.depth, branch: ce.branch, nodes: ce.maxNodes, ms: ce.ms }));
   /* out.top — 탐색되지 않은 후보는 score: null */
   const rec = DOSA.recommendForPlayer(meTurnState(4242), 3);
   const un = (rec.top || []).filter(t => t.searched === false);
