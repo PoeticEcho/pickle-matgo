@@ -1259,6 +1259,7 @@ function renderHome() {
 
 /* ---------------- 게임 상태 ---------------- */
 let S = null;              /* MATGO 상태 */
+const goStampShown = { me: 0, ai: 0 };   /* 캐릭터에 찍혀 있는 고 도장 숫자 — 오를 때만 다시 쾅 찍는다 */
 let moveResolver = null;   /* 내 차례 입력 대기 */
 let nagariMult = 1;        /* 나가리 누적 배수 — 다음 판에 적용 */
 let nextFirst = null;      /* 이전 판 승자 — 다음 판 선공 (나가리 시 이전 선 유지) */
@@ -1742,6 +1743,48 @@ function render() {
   });
   capProbes();
 }
+/* ---------------- 고 도장 (캐릭터 위 붉은 인주) ---------------- */
+function paintGoStamp(p, n) {
+  const el = $(p === 'me' ? '#goTag' : '#aiGoTag');
+  if (!el) return;
+  if (!(n > 0)) {
+    el.classList.add('hidden');
+    el.classList.remove('slam');
+    el.textContent = '';
+    goStampShown[p] = 0;
+    return;
+  }
+  el.textContent = n + '고';
+  el.classList.remove('hidden');
+  if (n !== goStampShown[p]) {
+    /* 새 고 — 도장을 다시 내려찍는다(같은 클래스를 겹쳐도 처음부터 돌도록 reflow) */
+    el.classList.remove('slam');
+    void el.offsetWidth;
+    el.classList.add('slam');
+    buzz(MT_FAST ? 8 : (p === 'me' ? 26 : 14));   /* 손안에서도 도장이 찍히는 느낌 */
+    const wrap = el.parentElement;
+    if (wrap) {
+      wrap.classList.remove('stamped');
+      void wrap.offsetWidth;
+      wrap.classList.add('stamped');
+      clearTimeout(wrap._joltT);
+      wrap._joltT = setTimeout(() => wrap.classList.remove('stamped'), 460);
+    }
+  }
+  goStampShown[p] = n;
+}
+function resetGoStamps() {
+  goStampShown.me = 0;
+  goStampShown.ai = 0;
+  ['#goTag', '#aiGoTag'].forEach(sel => {
+    const el = $(sel);
+    if (!el) return;
+    el.classList.add('hidden');
+    el.classList.remove('slam');
+    el.textContent = '';
+    if (el.parentElement) el.parentElement.classList.remove('stamped');
+  });
+}
 function updateScores(ov) {
   if (!S) return;
   const md = scoreDetail(ov ? ov.me : S.captured.me);
@@ -1750,8 +1793,8 @@ function updateScores(ov) {
   $('#aiScore').textContent = ad.total + '점';
   $('#myScore').classList.toggle('hot', md.total >= 7);
   $('#aiScore').classList.toggle('hot', ad.total >= 7);
-  const gEl = $('#goTag');
-  if (S.go.me > 0) { gEl.classList.remove('hidden'); gEl.textContent = S.go.me + '고'; } else { gEl.classList.add('hidden'); }
+  paintGoStamp('me', S.go.me);
+  paintGoStamp('ai', S.go.ai);
   const sEl = $('#shakeTag');
   if (S.shakeN.me > 0) { sEl.classList.remove('hidden'); } else { sEl.classList.add('hidden'); }
   if ($('#sidePts')) {
@@ -1868,6 +1911,7 @@ async function startGame(opt) {
   }
   S.stake = settings.stake;
   S.awaiting = false;
+  resetGoStamps();          /* 새 판 — 지난 판의 고 도장은 남기지 않는다 */
   vlogStart();
   fxClear();
   FXT = null;   /* 이전 판의 턴 연출 고정 상태가 새 판으로 넘어가지 않게 */

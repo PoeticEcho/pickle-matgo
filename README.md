@@ -61,6 +61,7 @@ GitHub Pages로 공개할 때는 저장소 **Settings → Pages → Branch: `mai
 
 - **4구역 점수판** — 먹은 패를 광 · 열끗 · 띠 · 피로 나눠 담고, 칸마다 장수와 점수, 단(홍단·청단·초단)·고도리 표시.
 - **손맛 연출** — 패가 떠올라 내리꽂히는 3단 비행, 착지 히트스톱, 충격 링, 점수판으로 순차로 꽂히는 `타라락`, 상대 패 뒤집기, 흔들기 공개, 피 뺏기 비행. `prefers-reduced-motion`이면 연출을 줄입니다.
+- **고 도장** — 고를 부를 때마다 내 캐릭터와 상대 캐릭터의 위 모서리에 붉은 인주 도장(1고·2고…)이 위에서 내려찍히며 살짝 튕깁니다(인주 번짐·충격 링·캐릭터 흔들림). 0고면 도장이 없고, 새 판을 시작하면 깨끗이 사라집니다.
 - **효과음** — WebAudio로 그때그때 합성합니다(음원 파일 없음). 소리 켜기/끄기.
 - **AI 대전** — 매직(보통/고수) · 타짜 피클(고수) · 수상한 푸딩 · 깜찍 피클(쉬움). 홈에서 고른 난이도가 그대로 대국에 적용됩니다.
   - **미지 패 계산** — 덱 내용을 엿보지 않고 `전체 덱 − 내 손패 − 바닥 − 양쪽 먹은 패 − 뻑 더미`로 남은 패 분포를 계산해, 뒤집힐 월의 확률로 **뻑 위험 회피 · 따닥 노림 · 쪽 노림**을 판단합니다.
@@ -117,6 +118,7 @@ pickle-matgo/
 │   ├── ai_h2h.js         난이도별 실측 승률(좌석·선공 교대 2,400판) — easy < normal < hard 검증
 │   ├── ui_rules_test.py  화면에서 실제로 도는 규칙 검증 — 고/스톱·판쓸이·나가리 보너스 정산·총통 선택 (Playwright)
 │   ├── ui_bugfix_test.py 선택 창 잠금·겹침·가져가기 연출 회귀 검증 (Playwright)
+│   ├── ui_go_stamp_test.py 캐릭터 위 고 도장(1고→2고·AI·새 판 초기화·겹침·노스크롤) 회귀 검증 (Playwright)
 │   ├── fair_play_test.js 타짜 공정 대전 검증 — 각본을 벗어난 판단이 일반 고수와 같은지 · 덱 순서/내용을 바꿔도 같은 수인지
 │   ├── ui_pick_parity_test.py 화면과 엔진의 바닥패 선택 통일 검증 — 실제 화면(applyTurn)이 MATGO.aiPendingPick 을 쓰는지 (Playwright)
 │   ├── bait_actual.py    5광 미끼 프리셋 화면 기준 실측 — 7점 스톱 / 1고 두 경로의 정산·스크린샷 (Playwright)
@@ -161,6 +163,7 @@ pip install playwright && playwright install chromium
 
 python3 tests/ui_rules_test.py                    # 화면에서 도는 규칙(고/스톱·쪽+판쓸이·뻑 먹기·나가리 정산·총통 선택·5연승 난입·5초 롱프레스·대국하기·한 판 더)
 python3 tests/ui_bugfix_test.py                    # 선택 창 잠금·취소·겹침(z순서)·가져가기 연출
+python3 tests/ui_go_stamp_test.py                  # 캐릭터 위 고 도장(0고 숨김·1고→2고 쾅·AI 도장·새 판 초기화·겹침·노스크롤)
 python3 tests/browser_smoke.py --shots ./shots     # 콘솔 에러 0 · 카드 50장 · 데스크톱/모바일 대국 한 판
 python3 tests/ui_pick_parity_test.py               # 화면과 엔진의 바닥패 선택이 같은 패인지(벚꽃 띠 vs 광)
 python3 tests/bait_actual.py                       # 5광 미끼 프리셋 화면 실측(스톱 / 1고) + 스크린샷
@@ -178,6 +181,7 @@ node tests/bait_branches.js                        # 미끼 국면 1고 이후 �
 - `tests/ui_pick_parity_test.py` — A~E 전부 통과 · 뒤집은 패가 바닥 두 장(벚꽃 띠·광)과 맞을 때 화면과 엔진이 같은 패를 고르고, 화면이 `MATGO.aiPendingPick` 을 쓴다(aiBest 미사용) · 50장 보존
 - `tests/bait_actual.py` + `tests/bait_branches.js` — 5광 미끼 7점 스톱 승리 14점(광박 ×2) / 1고 이후 66분기 모두 타짜 승리 88~136점(폭탄·피박·독박 ×8)
 - `tests/ui_bugfix_test.py` — A~E 전부 통과 · 콘솔 에러 0 (바닥 두 장 선택 중 하단 조작 잠금 · 취소 뒤 폭탄 · 선택 창이 비행 카드를 덮음 · 낸 패가 손으로 되돌아가지 않음 · 거절된 수 뒤에도 판이 멈추지 않음)
+- `tests/ui_go_stamp_test.py` — A~F 전부 통과 · 콘솔 에러 0 (0고 숨김 · 1고에서 쾅 애니메이션 1회 완주와 캐릭터 위 배치 · 1고→2고 재타격·텍스트 갱신 · AI 1고 도장 · 새 판 초기화 · 이름줄·점수칩·점수판·손패와 겹침 0 · 모바일 390×844·데스크톱 1440×900 스크롤 0)
 - `tests/browser_smoke.py` — 1440×900 · 390×844에서 콘솔 에러·404 0 · 카드 50장 로드 · 대국 시작→결과 창까지 정상 · 가로 스크롤 없음 · 검증 로그 JSON 내려받기 · 새로고침 뒤 전적 유지 · canonical·파비콘 6종·robots.txt·sitemap.xml 200
 
 `?fast=1`을 붙이면 연출이 6ms로 줄어 빠르게 확인할 수 있습니다(`index.html?fast=1`).
