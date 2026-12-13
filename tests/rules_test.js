@@ -475,6 +475,114 @@ function onlyCard(S, p, keepId) {
   console.log('  · 조기 종료:', JSON.stringify(reasons), ' floorChong=' + floorChong, ' handChong=' + handChong);
 })();
 
+/* ---------- ⑪ 2026-12-13 engine.js 수정분 회귀 ---------- */
+(function () {
+  /* 3연뻑 49점 정산 — 승자의 뻑 보너스만 상쇄, 패자의 뻑 보너스는 남긴다 */
+  const S = fresh();
+  S.peok3Consecutive = true;
+  S.peokPts = { me: 42, ai: 7 };
+  const r1 = MATGO.settle(S, 'me', 'peok3', { nagariMult: 1 });
+  ok('3연뻑: 49점 고정', r1.pts === 49, r1.pts);
+  ok('3연뻑: 승자(me) 뻑 보너스만 상쇄 · 패자(ai) 7점 보존', r1.bonusNet === -7, r1.bonusNet);
+  const S2 = fresh();
+  S2.peok3Consecutive = true;
+  S2.peokPts = { me: 7, ai: 42 };
+  const r2 = MATGO.settle(S2, 'ai', 'peok3', { nagariMult: 1 });
+  ok('3연뻑: 승자(ai) 것만 상쇄 · 패자(me) 7점 보존', r2.bonusNet === 7, r2.bonusNet);
+  const S3 = fresh();
+  S3.peok3Consecutive = false;
+  S3.peokPts = { me: 21, ai: 0 };
+  const r3 = MATGO.settle(S3, 'me', 'peok3', { nagariMult: 1 });
+  ok('비연속 3뻑: 승자 뻑 보너스는 그대로 더한다', r3.pts === 7 && r3.bonusNet === 21, r3.pts + '/' + r3.bonusNet);
+
+  /* hasPlayable — 폭탄 패만 남아도 더미가 있으면 낼 수 있다 */
+  const H = fresh();
+  H.hands.me.splice(0).forEach(c => H.deck.push(c));
+  H.hands.me.push({ id: 'bxT1', month: 0, kind: 'bomb', tti: null, art: null });
+  ok('hasPlayable: 폭탄 패 + 더미 → true', MATGO.hasPlayable(H, 'me') === true && MATGO.realCount(H, 'me') === 0);
+  H.deck = [];
+  ok('hasPlayable: 폭탄 패만 있고 더미 0 → false', MATGO.hasPlayable(H, 'me') === false);
+  H.hands.me.push({ id: 'm01-99', month: 1, kind: 'pi', tti: null, art: 'm01-03' });
+  ok('hasPlayable: 일반 손패가 있으면 true', MATGO.hasPlayable(H, 'me') === true);
+  ok('hasPlayable: 상대도 못 내면 checkEnd 가 판을 끝낸다', (() => {
+    const C = fresh();
+    C.over = false; C.pending = null; C.winner = null; C.overReason = null;
+    C.hands.me.splice(0).forEach(c => C.deck.push(c));
+    C.hands.ai.splice(0).forEach(c => C.deck.push(c));
+    C.hands.me.push({ id: 'bxT2', month: 0, kind: 'bomb', tti: null, art: null });
+    C.hands.ai.push({ id: 'bxT3', month: 0, kind: 'bomb', tti: null, art: null });
+    C.deck = [];
+    return MATGO.checkEnd(C) === true && C.overReason === 'exhaust';
+  })());
+  ok('hasPlayable: 폭탄 패 + 더미가 있으면 판을 끝내지 않는다', (() => {
+    const C = fresh();
+    C.over = false; C.pending = null; C.winner = null; C.overReason = null;
+    C.hands.me.splice(0).forEach(c => C.deck.push(c));
+    C.hands.me.push({ id: 'bxT4', month: 0, kind: 'bomb', tti: null, art: null });
+    C.deck.push({ id: 'm12-99', month: 12, kind: 'pi', tti: null, art: 'm12-03' });
+    return MATGO.checkEnd(C) === false;
+  })());
+
+  /* legalActions — 폭탄 패는 손패가 남아 있으면 강제가 아니다 */
+  ok('legalActions: 손패+폭탄 패 공존(flipOnly false · cards>0 · bombIds 2)', (() => {
+    const L = fresh();
+    L.hands.me.push({ id: 'bxT5', month: 0, kind: 'bomb', tti: null, art: null });
+    L.hands.me.push({ id: 'bxT6', month: 0, kind: 'bomb', tti: null, art: null });
+    L.turn = 'me'; L.pending = null;
+    const a = MATGO.legalActions(L, 'me');
+    return a && a.flipOnly === false && a.cards.length > 0 && a.bombIds.length === 2;
+  })());
+
+  function takeTo(S, id, target) {
+    const zones = [S.deck, S.floor, S.hands.me, S.hands.ai, S.captured.me, S.captured.ai].concat(S.peoks.map(pk => pk.cards));
+    for (const z of zones) { const i = z.findIndex(c => c && c.id === id); if (i >= 0) { const c = z.splice(i, 1)[0]; target.push(c); return c; } }
+    return null;
+  }
+  /* 보너스패가 마지막 장 — 뒤집기 뒤 국진 대기로 이어진다 */
+  ok('보너스 마지막장: 국진 선택 대기', (() => {
+    const B = fresh();
+    const all = MATGO.allCards(B);
+    const bonus1 = all.find(c => c.id === 'bonus1');
+    const bonus2 = all.find(c => c.id === 'bonus2');
+    const gj = all.find(c => c.id === 'm09-01');
+    if (!bonus1 || !bonus2 || !gj) return false;
+    [B.hands.me, B.hands.ai].forEach(h => h.splice(0).forEach(c => { if (c.id !== bonus1) B.deck.push(c); }));
+    B.hands.me.push(bonus1);
+    takeTo(B, 'm09-01', B.captured.me);
+    gj.gukjinAs = null;
+    B.deck = B.deck.filter(c => c.id !== bonus2);
+    const plain = MATGO.allCards(B).find(c => c.month && c.id !== 'm09-01' && !B.floor.some(f => f.month === c.month) && !B.captured.me.includes(c));
+    B.deck = [plain, bonus2];
+    B.turn = 'me'; B.pending = null; B.over = false; B.winner = null; B.overReason = null;
+    const st = MATGO.play(B, 'me', { type: 'bonus', id: bonus1.id }, {});
+    return !!st.pending && st.pending.kind === 'gukjin';
+  })());
+
+  /* aiGukjinMode 동점 → 'double' */
+  ok('aiGukjinMode: 0점 동점이면 double 우선', (() => {
+    const G = fresh();
+    takeTo(G, 'm09-01', G.captured.me).gukjinAs = null;
+    G.over = false; G.pending = null;
+    return MATGO.aiGukjinMode(G, 'me') === 'double';
+  })());
+
+  /* aiAction plain(각본 이탈)도 흔들기를 쓴다 */
+  ok('aiAction(plain): 흔들기를 쓴다', (() => {
+    const Sh = fresh();
+    const m6 = MATGO.allCards(Sh).filter(c => c.month === 6);
+    Sh.hands.ai.splice(0).forEach(c => Sh.deck.push(c));
+    Sh.floor = Sh.floor.filter(c => { if (c.month === 6) { Sh.deck.push(c); return false; } return true; });
+    Sh.peoks = [];
+    Sh.hands.ai.push(m6[0], m6[1], m6[2]);
+    Sh.shaken = { me: [], ai: [] };
+    Sh.turn = 'ai'; Sh.pending = null;
+    const a = MATGO.legalActions(Sh, 'ai');
+    if (!a || a.shake.indexOf(6) < 0) return false;
+    const act = MATGO.aiAction(Sh, 'ai', 'hard', true);
+    return !!act && act.type === 'shake' && +act.month === 6;
+  })());
+})();
+
 const fails = out.filter(o => !o.ok);
 out.forEach(o => console.log((o.ok ? 'OK   ' : 'FAIL ') + o.name + (o.detail ? '  [' + o.detail + ']' : '')));
 console.log(`\n---- 규칙 검증: ${out.length - fails.length}/${out.length} 통과`);

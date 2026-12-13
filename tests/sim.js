@@ -85,7 +85,7 @@ function ofMonth(S, m) { return MATGO.allCards(S).filter(c => c.month === m); }
   ok('폭탄: 피 뺏기 이벤트', st.events.some(e => e.k === 'steal' && e.tag === 'bomb'));
   S.turn = 'me';
   const a2 = MATGO.legalActions(S, 'me');
-  ok('폭탄 뒤 차례는 뒤집기 전용', a2.flipOnly === true && a2.cards.length === 0 && a2.bombIds.length === 2,
+  ok('폭탄 뒤에도 손패를 낼 수 있다(뒤집기 강제 아님)', a2.flipOnly === false && a2.cards.length > 0 && a2.bombIds.length === 2,
     JSON.stringify({ flipOnly: a2.flipOnly, cards: a2.cards.length, bombIds: a2.bombIds.length }));
   const deckBefore = S.deck.length;
   const st2 = MATGO.play(S, 'me', { type: 'flip', id: S.hands.me.filter(c => c.kind === 'bomb')[0].id }, {});

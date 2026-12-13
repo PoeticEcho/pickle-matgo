@@ -17,6 +17,7 @@
     "test:tazza": "node tests/tazza_presets.js",
     "test:fair": "node tests/fair_play_test.js",
     "test:dosa": "node tests/dosa_ai_test.js",
+    "test:bench": "node tests/dosa_bench.js --games=200",
     "test:dosa-ui": "python3 tests/ui_dosa_test.py",
     "test:pick": "python3 tests/ui_pick_parity_test.py",
     "test:bait": "python3 tests/bait_actual.py && node tests/bait_branches.js",

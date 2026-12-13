@@ -72,6 +72,13 @@
   function isDoublePi(c) { return !!c && (c.kind === 'double' || c.gukjinAs === 'double'); }
   function realCards(hand) { return (hand || []).filter(function (c) { return c.kind !== 'bomb'; }); }
   function realCount(S, p) { return realCards(S.hands[p]).length; }
+  /* 낼 수 있는 수가 있는가 — 일반 손패가 있거나, 폭탄 패로 더미를 뒤집을 수 있거나.
+     고/스톱 · 판 종료 · 마지막 손패 판정이 모두 같은 기준을 쓰도록 한 곳에 둔다. */
+  function hasPlayable(S, p) {
+    if (!S || !S.hands || !S.hands[p]) return false;
+    if (realCount(S, p) > 0) return true;
+    return S.hands[p].some(isBomb) && S.deck.length > 0;
+  }
   function handKey(c) { return c.kind === 'bomb' ? 100 : (c.month === 0 ? 99 : c.month); }
   function sortHand(a) { a.sort(function (x, y) { return (handKey(x) - handKey(y)) || String(x.id).localeCompare(String(y.id)); }); }
   function cardName(c) { return c ? (c.kind === 'bomb' ? '폭탄 패' : c.month === 0 ? '보너스 쌍피' : MONTH_NAMES[c.month] + ' ' + KIND_NAMES[c.kind] + (c.gukjinAs === 'double' ? ' (쌍피)' : '')) : ''; }
@@ -355,7 +362,12 @@
       }
       return act;
     }
-    if (step.type === 'pass') return la.pass ? { type: 'pass' } : null;
+    if (step.type === 'pass') {
+      if (la.pass) return { type: 'pass' };
+      /* 폭탄 패로 더미만 뒤집는 차례 — 손패가 남아 있어도 각본의 '뒤집기만' 을 지킨다 */
+      if (la.bombIds && la.bombIds.length) return { type: 'flip', id: la.bombIds[0] };
+      return null;
+    }
     return null;
   }
   /* 타짜 프리셋 차례의 수 — 계획대로 두고, 계획이 어긋나면 공정 대전(일반 고수)으로 넘긴다 */
@@ -422,7 +434,7 @@
     if (d.total < 7) return 'stop';                                  /* 7점 미만 — 계속 */
     var goN = S.go[p] || 0;
     if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';          /* 고 뒤 점수 그대로 — 고도 스톱도 불가 */
-    if (!realCount(S, p)) return 'stop';                              /* 낼 손패가 없다 — 엔진 자동 스톱 */
+    if (!hasPlayable(S, p)) return 'stop';                            /* 낼 손패도, 뒤집을 폭탄 패도 없다 — 엔진 자동 스톱 */
     /* 필승 탄의 고 정책(원본 aiGoPolicy) — 7점 이상이고 점수가 늘 때마다 고를 부르고,
        마지막 수순(is_final)을 마친 뒤에 스톱한다. data 의 goCall:'peak' 가 이 정책을 켠다. */
     if (S.preset && S.preset.goCall === 'peak') {
@@ -497,8 +509,10 @@
     var hand = S.hands[p];
     var bombs = hand.filter(isBomb);
     var out = { pass: false, cards: [], bonus: [], bombIds: [], shake: [], bomb: [], hand: hand.length, flipOnly: false };
-    /* 폭탄 패는 반드시 먼저 쓴다 — 손패를 내지 않고 더미만 뒤집는 차례 */
-    if (bombs.length) { out.flipOnly = true; out.bombIds = bombs.map(function (c) { return c.id; }); return out; }
+    /* 폭탄 패로 더미만 뒤집는 수는 언제나 가능하지만, 일반 손패가 남아 있으면 강제가 아니다.
+       (한게임 신맞고: 폭탄 패를 쓴 차례에도 손패를 낼 수 있고, 손패가 없을 때만 뒤집기 전용) */
+    out.bombIds = bombs.map(function (c) { return c.id; });
+    if (!realCount(S, p) && bombs.length) { out.flipOnly = true; return out; }
     if (!hand.length) { out.pass = true; out.stuck = true; return out; }
     hand.forEach(function (c) {
       if (isBonus(c)) out.bonus.push(c.id);
@@ -588,9 +602,7 @@
      피클 룰: 마지막 손패 턴(이번 수 뒤 손패 0장이고 쓸 수 있는 폭탄 패도 없음)의 판쓸이는
      바닥 패만 먹고 상대 피는 뺏지 않는다. */
   function isLastHandTurn(S, p) {
-    if (realCount(S, p) !== 0) return false;
-    var canBomb = S.hands[p].some(isBomb) && S.deck.length > 0;
-    return !canBomb;
+    return !hasPlayable(S, p);
   }
   function awardSweep(S, p, st) {
     if (S.over || !st.tookFloor || st.sweptThisTurn) return;
@@ -883,7 +895,7 @@
         }
       }
       if (!realCount(S, p)) { S.turnNo++; flipPhase(S, p, st, {}); if (!st.pending) finishTurn(S, p, st); }
-      return st;   /* 보너스패를 내면 차례가 이어진다 */
+      return withGukjin(S, p, st);   /* 보너스패를 내면 차례가 이어진다 — 국진이 새로 들어왔으면 선택 대기 */
     }
 
     if (action.type === 'flip') {
@@ -1039,7 +1051,7 @@
   function checkEnd(S) {
     if (!S || S.over) return true;
     if (S.pending) return false;
-    if (!realCount(S, 'me') && !realCount(S, 'ai')) {
+    if (!hasPlayable(S, 'me') && !hasPlayable(S, 'ai')) {
       S.over = true; S.overReason = 'exhaust';
       return true;
     }
@@ -1125,7 +1137,19 @@
     };
     var y = eff('yeol'), dd = eff('double');
     c.gukjinAs = before || null;
-    return dd > y ? 'double' : 'yeol';
+    if (dd > y) return 'double';
+    if (y > dd) return 'yeol';
+    /* 동점(초·중반 대개 0점) — 국진(9월)은 고도리에 끼지 못하므로, 열끗으로 남겨
+       멍따(7장)·열끗 5장째에 닿지 않는 한 피 2장(쌍피)이 낫다 */
+    c.gukjinAs = 'double';
+    var yd = scoreDetail(S.captured[p]);                /* 국진을 쌍피로 뺀 열끗 수 */
+    c.gukjinAs = before || null;
+    var yeolN = yd.yeol.length + 1;                     /* 국진을 열끗으로 쓸 때의 열끗 수 */
+    var reach = realCards(S.hands[p]).filter(function (x) { return x.kind === 'yeol' && x.month && !isGukjin(x); }).length +
+      S.deck.filter(function (x) { return x.kind === 'yeol' && x.month && !isGukjin(x); }).length * 0.5 +
+      S.floor.filter(function (x) { return x.kind === 'yeol' && x.month && !isGukjin(x); }).length * 0.7;
+    if (yeolN >= 5 || yeolN + reach >= 7) return 'yeol';
+    return 'double';
   }
   /* 바닥 두 장 중 하나 고르기 — 두 장을 다 먹는 상황에서 더 남는 쪽을 고른다 */
   function aiBest(cands, S, p, diff) {
@@ -1322,7 +1346,7 @@
     /* 보너스패 */
     if (a.bonus.length && (!a.cards.length || aiUseBonus(S, p, diff))) return { type: 'bonus', id: a.bonus[0] };
     /* 흔들기 — 같은 달 3장을 공개하고 ×2(여러 번 가능) */
-    if (a.shake.length && !plain) {
+    if (a.shake.length) {
       var sm = aiShakeMonth(S, p, a.shake, diff);
       if (sm) return { type: 'shake', month: sm };
     }
@@ -1350,7 +1374,7 @@
     var deckN = S.deck.length;
     var handN = realCount(S, p);
     var hasBomb = S.hands[p].some(isBomb);
-    if (!handN && !(hasBomb && deckN > 0)) return 'stop';          /* 낼 패가 없다 */
+    if (!hasPlayable(S, p)) return 'stop';                          /* 낼 패도, 뒤집을 폭탄 패도 없다 */
     if (goN > 0 && d.total <= S.scoreAtGo[p]) return 'stop';        /* 고도 스톱도 못 하는 상태 */
     var turns = Math.min(handN + (hasBomb ? 1 : 0), Math.ceil(deckN / 2));
     if (diff === 'easy') {
@@ -1412,13 +1436,17 @@
     if (reason === 'peok3') {
       var consec = !!S.peok3Consecutive;
       var p3 = consec ? 49 : 7;
+      /* 3연뻑 49점에는 승자의 뻑 보너스가 이미 포함돼 있어 승자 것만 상쇄한다.
+         패자가 그때 받은 뻑 보너스는 그대로 두어야 정산이 어긋나지 않는다.
+         (비연속 3뻑은 7점에 뻑 보너스를 더하므로 승자 것도 그대로 둔다) */
       var peokNet = S.peokPts ? (S.peokPts.me - S.peokPts.ai) : 0;
+      if (consec && S.peokPts) peokNet = (winner === 'me' ? 0 : S.peokPts.me) - (winner === 'ai' ? 0 : S.peokPts.ai);
       return {
         winner: winner, loser: loser, reason: reason, wd: wd, ld: ld,
         base: p3, goN: 0, goAdd: 0, goMult: 1, goLabel: '없음',
         afterGo: p3, mults: [], mult: 1, nagariMult: 1,
         bonus: { me: S.bonusPts.me, ai: S.bonusPts.ai },
-        bonusNet: consec ? ttadakNet : (peokNet + ttadakNet),
+        bonusNet: peokNet + ttadakNet,   /* 승자 뻑 보너스(연속이면 49에 포함)만 빼고 패자 것은 남긴다 */
         peok3: { consecutive: consec, score: p3 },
         pts: p3, playerWon: winner === 'me'
       };
@@ -1517,9 +1545,8 @@
         if (stp && stp.endTurn) { doGoStop(S, p, diffOf(p)); if (!S.over) S.turn = other(p); }
         continue;
       }
-      var hasBomb = S.hands[p].some(isBomb);
-      if (!realCount(S, p) && !(hasBomb && S.deck.length)) {
-        if (!realCount(S, other(p)) && !(S.hands[other(p)].some(isBomb) && S.deck.length)) { S.over = true; S.overReason = 'exhaust'; break; }
+      if (!hasPlayable(S, p)) {
+        if (!hasPlayable(S, other(p))) { S.over = true; S.overReason = 'exhaust'; break; }
         S.turn = other(p);
         continue;
       }
@@ -1578,7 +1605,7 @@
     scoreDetail: scoreDetail, piCount: piCount, multListOf: multListOf, multProduct: multProduct, cardName: cardName,
     createGame: createGame, createPresetGame: createPresetGame, legalActions: legalActions, play: play, resolvePick: resolvePick,
     checkEnd: checkEnd, settle: settle, sortHand: sortHand,
-    bombChoices: bombChoices, bombMonths: bombMonths, realCount: realCount, realCards: realCards, isBomb: isBomb,
+    bombChoices: bombChoices, bombMonths: bombMonths, realCount: realCount, realCards: realCards, isBomb: isBomb, hasPlayable: hasPlayable,
     aiAction: aiAction, aiGoStop: aiGoStop, aiBest: aiBest, aiChongtong: aiChongtong, resolveChongtong: resolveChongtong,
     aiPendingPick: aiPendingPick, presetAction: presetAction, presetGoStop: presetGoStop, presetPickId: presetPickId, presetStep: presetStep,
     revealInfo: revealInfo, chooseCard: chooseCard, gainOf: gainOf,

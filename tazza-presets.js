@@ -4587,7 +4587,7 @@
     "userWin": 8,
     "draw": 0,
     "playerPeakScore": 5,
-    "playerPeakPi": 9,
+    "playerPeakPi": 8,
     "aiBaseRange": [
      7,
      11
@@ -4753,13 +4753,13 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 8670,
-    "uniqueStates": 987,
-    "aiWin": 6082,
-    "userWin": 2588,
+    "leaves": 5214,
+    "uniqueStates": 708,
+    "aiWin": 5182,
+    "userWin": 32,
     "draw": 0,
-    "playerPeakScore": 11,
-    "playerPeakPi": 15,
+    "playerPeakScore": 6,
+    "playerPeakPi": 12,
     "aiBaseRange": [
      7,
      10
@@ -4930,24 +4930,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 10315240,
-    "uniqueStates": 379477,
-    "aiWin": 2238816,
-    "userWin": 7752904,
-    "draw": 323520,
-    "playerPeakScore": 16,
-    "playerPeakPi": 16,
+    "leaves": 34856,
+    "uniqueStates": 4267,
+    "aiWin": 32120,
+    "userWin": 2736,
+    "draw": 0,
+    "playerPeakScore": 10,
+    "playerPeakPi": 12,
     "aiBaseRange": [
      7,
-     12
+     11
     ],
     "aiFinalPtsRange": [
      56,
-     240
+     192
     ],
     "aiGoRange": [
      0,
-     3
+     1
     ],
     "verdict": "반격 라인"
    },
@@ -5108,7 +5108,7 @@
     "userWin": 8,
     "draw": 0,
     "playerPeakScore": 3,
-    "playerPeakPi": 8,
+    "playerPeakPi": 7,
     "aiBaseRange": [
      9,
      14
@@ -5271,20 +5271,20 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 48384,
-    "uniqueStates": 4538,
-    "aiWin": 48384,
+    "leaves": 756,
+    "uniqueStates": 89,
+    "aiWin": 756,
     "userWin": 0,
     "draw": 0,
-    "playerPeakScore": 6,
-    "playerPeakPi": 8,
+    "playerPeakScore": 3,
+    "playerPeakPi": 5,
     "aiBaseRange": [
      7,
-     20
+     17
     ],
     "aiFinalPtsRange": [
      56,
-     168
+     136
     ],
     "aiGoRange": [
      0,
@@ -5443,24 +5443,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 603848,
-    "uniqueStates": 66950,
-    "aiWin": 602400,
-    "userWin": 1448,
+    "leaves": 5100,
+    "uniqueStates": 465,
+    "aiWin": 5092,
+    "userWin": 8,
     "draw": 0,
-    "playerPeakScore": 6,
-    "playerPeakPi": 12,
+    "playerPeakScore": 3,
+    "playerPeakPi": 8,
     "aiBaseRange": [
-     9,
-     16
+     7,
+     11
     ],
     "aiFinalPtsRange": [
      18,
-     72
+     48
     ],
     "aiGoRange": [
      0,
-     2
+     1
     ],
     "verdict": "반격 라인"
    },
@@ -5612,26 +5612,26 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 1557272,
-    "uniqueStates": 50242,
-    "aiWin": 1540480,
-    "userWin": 14232,
-    "draw": 2560,
-    "playerPeakScore": 15,
-    "playerPeakPi": 18,
+    "leaves": 720,
+    "uniqueStates": 93,
+    "aiWin": 720,
+    "userWin": 0,
+    "draw": 0,
+    "playerPeakScore": 3,
+    "playerPeakPi": 6,
     "aiBaseRange": [
-     8,
-     14
+     18,
+     19
     ],
     "aiFinalPtsRange": [
-     18,
-     60
+     76,
+     160
     ],
     "aiGoRange": [
-     1,
+     0,
      1
     ],
-    "verdict": "반격 라인"
+    "verdict": "필승"
    },
    "sourceProof": {
     "method": "exhaustive_state_space_dfs",
@@ -5784,13 +5784,13 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 4473003,
-    "uniqueStates": 121262,
-    "aiWin": 1100539,
-    "userWin": 3027872,
-    "draw": 344592,
-    "playerPeakScore": 23,
-    "playerPeakPi": 20,
+    "leaves": 861819,
+    "uniqueStates": 34468,
+    "aiWin": 349369,
+    "userWin": 488450,
+    "draw": 24000,
+    "playerPeakScore": 19,
+    "playerPeakPi": 18,
     "aiBaseRange": [
      7,
      9
@@ -6295,10 +6295,10 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 208678,
-    "uniqueStates": 29162,
-    "aiWin": 198542,
-    "userWin": 10136,
+    "leaves": 55936,
+    "uniqueStates": 6094,
+    "aiWin": 48672,
+    "userWin": 7264,
     "draw": 0,
     "playerPeakScore": 9,
     "playerPeakPi": 15,
@@ -6307,8 +6307,8 @@
      15
     ],
     "aiFinalPtsRange": [
-     16,
-     60
+     14,
+     56
     ],
     "aiGoRange": [
      0,
@@ -6461,24 +6461,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 26509080,
-    "uniqueStates": 60179,
-    "aiWin": 26245360,
-    "userWin": 263720,
+    "leaves": 341712,
+    "uniqueStates": 4153,
+    "aiWin": 339488,
+    "userWin": 2224,
     "draw": 0,
-    "playerPeakScore": 9,
-    "playerPeakPi": 16,
+    "playerPeakScore": 4,
+    "playerPeakPi": 11,
     "aiBaseRange": [
-     9,
-     13
+     11,
+     14
     ],
     "aiFinalPtsRange": [
-     24,
+     22,
      112
     ],
     "aiGoRange": [
-     1,
-     1
+     0,
+     0
     ],
     "verdict": "반격 라인"
    },
@@ -6639,7 +6639,7 @@
     "userWin": 12,
     "draw": 0,
     "playerPeakScore": 6,
-    "playerPeakPi": 6,
+    "playerPeakPi": 5,
     "aiBaseRange": [
      9,
      14
@@ -6799,13 +6799,13 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 149692,
-    "uniqueStates": 19926,
-    "aiWin": 149480,
-    "userWin": 212,
+    "leaves": 5028,
+    "uniqueStates": 723,
+    "aiWin": 5016,
+    "userWin": 12,
     "draw": 0,
-    "playerPeakScore": 6,
-    "playerPeakPi": 12,
+    "playerPeakScore": 5,
+    "playerPeakPi": 7,
     "aiBaseRange": [
      7,
      7
@@ -6972,7 +6972,7 @@
     "userWin": 32,
     "draw": 0,
     "playerPeakScore": 5,
-    "playerPeakPi": 5,
+    "playerPeakPi": 4,
     "aiBaseRange": [
      8,
      13
@@ -7138,7 +7138,7 @@
     "userWin": 8,
     "draw": 0,
     "playerPeakScore": 4,
-    "playerPeakPi": 10,
+    "playerPeakPi": 9,
     "aiBaseRange": [
      8,
      9
@@ -7309,7 +7309,7 @@
     "userWin": 0,
     "draw": 0,
     "playerPeakScore": 3,
-    "playerPeakPi": 8,
+    "playerPeakPi": 7,
     "aiBaseRange": [
      12,
      15
@@ -7481,24 +7481,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 235284,
-    "uniqueStates": 22568,
-    "aiWin": 178968,
-    "userWin": 45436,
-    "draw": 10880,
-    "playerPeakScore": 19,
-    "playerPeakPi": 19,
+    "leaves": 5600,
+    "uniqueStates": 573,
+    "aiWin": 5592,
+    "userWin": 8,
+    "draw": 0,
+    "playerPeakScore": 5,
+    "playerPeakPi": 8,
     "aiBaseRange": [
      9,
      16
     ],
     "aiFinalPtsRange": [
-     40,
+     80,
      272
     ],
     "aiGoRange": [
-     1,
-     2
+     0,
+     1
     ],
     "verdict": "반격 라인"
    },
@@ -7660,24 +7660,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 639270,
-    "uniqueStates": 50584,
-    "aiWin": 632784,
-    "userWin": 6486,
+    "leaves": 32928,
+    "uniqueStates": 2831,
+    "aiWin": 32864,
+    "userWin": 64,
     "draw": 0,
-    "playerPeakScore": 18,
-    "playerPeakPi": 16,
+    "playerPeakScore": 6,
+    "playerPeakPi": 10,
     "aiBaseRange": [
-     9,
-     16
+     8,
+     12
     ],
     "aiFinalPtsRange": [
-     20,
-     72
+     18,
+     52
     ],
     "aiGoRange": [
-     1,
-     2
+     0,
+     1
     ],
     "verdict": "반격 라인"
    },
@@ -7833,24 +7833,24 @@
    "engineProof": {
     "engine": "engine.js",
     "method": "scriptlocked_exhaustive_dfs",
-    "leaves": 1660828,
-    "uniqueStates": 100332,
-    "aiWin": 1345404,
-    "userWin": 315424,
+    "leaves": 30200,
+    "uniqueStates": 3144,
+    "aiWin": 30072,
+    "userWin": 128,
     "draw": 0,
-    "playerPeakScore": 15,
-    "playerPeakPi": 17,
+    "playerPeakScore": 4,
+    "playerPeakPi": 9,
     "aiBaseRange": [
-     7,
-     12
+     16,
+     20
     ],
     "aiFinalPtsRange": [
-     14,
-     48
+     64,
+     168
     ],
     "aiGoRange": [
      0,
-     0
+     1
     ],
     "verdict": "반격 라인"
    },

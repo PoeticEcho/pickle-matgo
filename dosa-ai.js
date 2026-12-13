@@ -121,17 +121,41 @@
     }
     return best;
   }
-  /* 국진 — 열끗 1장 vs 쌍피(피 2장). 배수까지 반영한 유효점수로 고른다 */
+  /* 국진 — 열끗 1장 vs 쌍피(피 2장).
+     · 당장 점수가 다르면 점수·배수가 높은 쪽
+     · 동점이면(초·중반은 대개 0점 동점) evalAi로 비교하고, 그래도 같으면 'double'.
+       열끗 1장은 고도리·멍따가 아니면 점수가 안 되지만 피 2장은 피 10장·피박에 직접 닿는다.
+       단, 열끗을 남겨 멍따(7장)에 닿을 수 있는 패면 'yeol'을 우선한다. */
   function gukjinBest(S, p) {
     var c = MATGO.undecidedGukjin(S, p);
     if (!c) return 'yeol';
     var before = c.gukjinAs;
-    c.gukjinAs = 'yeol';
-    var y = MATGO.scoreDetail(S.captured[p]).total * MATGO.multProduct(S, p);
-    c.gukjinAs = 'double';
-    var d = MATGO.scoreDetail(S.captured[p]).total * MATGO.multProduct(S, p);
+    function score(mode) {
+      c.gukjinAs = mode;
+      return MATGO.scoreDetail(S.captured[p]).total * MATGO.multProduct(S, p);
+    }
+    var y = score('yeol');
+    var d = score('double');
+    var pick;
+    if (d > y) pick = 'double';
+    else if (y > d) pick = 'yeol';
+    else {
+      /* 동점 — 투시 평가값으로 한 번 더 견준다 */
+      c.gukjinAs = 'yeol'; var ey = evalAi(S);
+      c.gukjinAs = 'double'; var ed = evalAi(S);
+      if (p === 'ai' ? ey > ed : ey < ed) pick = 'yeol';
+      else {
+        /* 그래도 같으면 쌍피. 열끗 5장째·멍따에 닿는 경우만 열끗 */
+        var yd = MATGO.scoreDetail(S.captured[p]);
+        var yeolN = yd.yeol.length;                       /* gukjinAs='double' 기준 — 국진은 아직 열끗이 아니다 */
+        var reach = (S.hands[p] || []).filter(function (x) { return x.kind === 'yeol' && x.month; }).length +
+          (S.deck || []).filter(function (x) { return x.kind === 'yeol' && x.month; }).length * 0.5 +
+          (S.floor || []).filter(function (x) { return x.kind === 'yeol' && x.month; }).length * 0.7;
+        pick = (yeolN + 1 >= 5 || yeolN + 1 + reach >= 7) ? 'yeol' : 'double';
+      }
+    }
     c.gukjinAs = before || null;
-    return d > y ? 'double' : 'yeol';
+    return pick;
   }
   /* 총통과 들고치기 — 이길 수 있으면 총통, 크게 앞서고 더미가 넉넉하면 들고치기 */
   function chongtongBest(S, p) {
@@ -152,48 +176,131 @@
     });
     return n;
   }
-  /* 손패 잠재력 — 같은 달 3장(흔들기·폭탄), 단·광·고도리·피 10장 완성도 */
+  /* 손패 잠재력 — '앞으로 더 만들 수 있는' 점수만 센다.
+     · 이미 먹어 확정된 광·단·열끗·피는 d.total에 이미 들어 있으므로 다시 주지 않는다(중복 집계 금지)
+     · 상대가 이미 먹었거나 상대 손에 든 패로는 이룰 수 없는 족보는 죽은 족보로 보고 뺀다(투시)
+     · 내 손패(확실) > 바닥(넘어올 수 있음) > 더미(뒤집히면) 순으로 무게를 둔다 */
   function handPotential(S, p) {
+    var opp = other(p);
     var d = MATGO.scoreDetail(S.captured[p]);
-    var hand = realCards(S.hands[p]), v = 0, cnt = {}, m;
-    for (var i = 0; i < hand.length; i++) {
+    var od = MATGO.scoreDetail(S.captured[opp]);
+    var hand = realCards(S.hands[p]);
+    var v = 0, i, m;
+
+    /* 손패 같은 달 3장 — 흔들기·폭탄 값(내 손에만 있는 잠재력) */
+    var cnt = {};
+    for (i = 0; i < hand.length; i++) {
       m = hand[i].month;
       if (!m) continue;
       cnt[m] = (cnt[m] || 0) + 1;
     }
     for (m in cnt) { if (cnt[m] >= 3) v += 9; else if (cnt[m] === 2) v += 2.4; }
-    ['hong', 'cheong', 'cho'].forEach(function (col) {
-      var have = d.tti.filter(function (x) { return x.tti === col; }).length;
-      var hold = hand.filter(function (c) { return c.kind === 'tti' && c.tti === col; }).length;
-      if (have + hold >= 3) v += 6; else if (have + hold === 2) v += 2.5;
+
+    /* 내가 아직 가져올 수 있는 패 — 상대 손·상대 먹은 패는 영원히 못 먹는다 */
+    var oppHas = {};
+    (S.captured[opp] || []).forEach(function (c) { oppHas[c.id] = 1; });
+    (S.hands[opp] || []).forEach(function (c) { oppHas[c.id] = 1; });
+    var reach = [];
+    (S.floor || []).forEach(function (c) { if (!oppHas[c.id]) reach.push({ c: c, w: 0.7 }); });
+    (S.deck || []).forEach(function (c) { if (!oppHas[c.id]) reach.push({ c: c, w: 0.35 }); });
+    (S.peoks || []).forEach(function (pk) {
+      var can = cnt[pk.month] > 0;               /* 그 달 네 번째 장을 들고 있어야 뻑 더미를 먹는다 */
+      pk.cards.forEach(function (c) { if (!oppHas[c.id]) reach.push({ c: c, w: can ? 0.8 : 0 }); });
     });
-    var gw = d.gwang.length + hand.filter(function (c) { return c.kind === 'gwang'; }).length;
-    if (gw >= 5) v += 12; else if (gw === 4) v += 7; else if (gw === 3) v += 4.5;
-    var god = [2, 4, 8].filter(function (mm) {
-      return d.yeol.some(function (c) { return c.month === mm; }) ||
-        hand.some(function (c) { return c.month === mm && c.kind === 'yeol'; });
-    }).length;
-    if (god >= 3) v += 5; else if (god === 2) v += 2;
-    var pi = d.pi + piOfHand(hand);
-    if (pi >= 10) v += 4; else if (pi === 9) v += 2.5;
+    function reachOf(fn) {
+      var n = 0;
+      reach.forEach(function (x) { if (fn(x.c)) n += x.w; });
+      return n;
+    }
+
+    /* 단 — 상대가 같은 단 한 장이라도 먹었으면 영원히 불가능 */
+    ['hong', 'cheong', 'cho'].forEach(function (col) {
+      var dn = null;
+      for (var k = 0; k < d.dans.length; k++) if (d.dans[k].col === col) dn = d.dans[k];
+      if (!dn || dn.done) return;
+      if (od.tti.some(function (c) { return c.tti === col; })) return;
+      var hold = hand.filter(function (c) { return c.kind === 'tti' && c.tti === col; }).length;
+      var rest = reachOf(function (c) { return c.kind === 'tti' && c.tti === col; });
+      var need = 3 - dn.n;
+      if (need <= 0) return;
+      if (hold >= need) v += 6;                    /* 손에 있어 곧 완성 */
+      else if (hold + rest >= need) v += 2.5 * Math.min(1, (hold + rest) / need);
+    });
+
+    /* 광 — 다음 문턱(3·4·5광)까지 남은 장수만 본다(이미 받은 광 점수는 d.total에 있다) */
+    if (d.gwang.length < 5) {
+      var gHold = hand.filter(function (c) { return c.kind === 'gwang'; }).length;
+      var gRest = reachOf(function (c) { return c.kind === 'gwang'; });
+      var gNeed = d.gwang.length < 3 ? 3 - d.gwang.length : 1;
+      var gGain = d.gwang.length === 4 ? 10 : d.gwang.length === 3 ? 1.5 : 3.5;
+      if (gHold + gRest >= gNeed) v += gGain * Math.min(1, (gHold + gRest) / gNeed);
+    }
+
+    /* 고도리 — 상대가 2·4·8월 열끗을 하나라도 먹었으면 죽은 족보 */
+    if (!od.yeol.some(function (c) { return c.month === 2 || c.month === 4 || c.month === 8; })) {
+      var haveGod = [2, 4, 8].filter(function (mm) {
+        return d.yeol.some(function (c) { return c.month === mm; });
+      }).length;
+      if (haveGod < 3) {
+        var hGod = [2, 4, 8].filter(function (mm) {
+          return hand.some(function (c) { return c.month === mm && c.kind === 'yeol'; });
+        }).length;
+        var rGod = 0;
+        [2, 4, 8].forEach(function (mm) {
+          rGod += reachOf(function (c) { return c.month === mm && c.kind === 'yeol'; });
+        });
+        var nGod = 3 - haveGod;
+        if (hGod >= nGod) v += 5;
+        else if (hGod + rGod >= nGod) v += 2 * Math.min(1, (hGod + rGod) / nGod);
+      }
+    }
+
+    /* 멍따 — 열끗 7장(×2). 아직 7장 미만일 때만 잠재력으로 본다 */
+    if (d.yeol.length < 7) {
+      var yHold = hand.filter(function (c) { return c.kind === 'yeol'; }).length;
+      var yRest = reachOf(function (c) { return c.kind === 'yeol'; });
+      if (d.yeol.length + yHold >= 7) v += 5;
+      else if (d.yeol.length + yHold + yRest >= 7) v += 2;
+    }
+
+    /* 피 — 10장 문턱까지. 이미 10장이면 d.total의 피 점수로 계산됐다 */
+    if (d.pi < 10) {
+      var piHold = piOfHand(hand);
+      var piRest = reachOf(function (c) { return c.kind === 'pi' || c.kind === 'double'; });
+      var piNeed = 10 - d.pi;
+      if (piHold >= piNeed) v += 4;
+      else if (piHold + piRest >= piNeed) v += 2 * Math.min(1, (piHold + piRest) / piNeed);
+      else if (d.pi + piHold >= 9) v += 1.2;
+    }
     return v;
   }
-  function nextFlipCard(S) {
+  /* 다음 뒤집기에서 차례인 쪽이 가져갈 이득 — 맨 위가 보너스 쌍피면 그것도 먹고
+     그 아래 실제 월패까지 이어서 뒤집으므로 두 장까지 본다 */
+  function flipProspectBonus(S) {
     var d = S.deck || [];
-    for (var i = d.length - 1; i >= 0; i--) {
-      if (d[i].month !== 0) return d[i];
+    var bonus = 0, step = 0;
+    for (var i = d.length - 1; i >= 0 && step < 3; i--, step++) {
+      var c = d[i];
+      if (c.month === 0) { bonus += 6; continue; }          /* 공짜 쌍피(피 2장) */
+      if (S.floor.some(function (x) { return x.month === c.month; })) bonus += 4;
+      else if (S.peoks.some(function (pk) { return pk.month === c.month; })) bonus += 5;
+      break;
     }
-    return null;
+    return bonus;
   }
   /* AI 관점 평가값. 종료면 승패·점수, 진행 중이면 점수·배수·잠재력·투시 이득 */
-  function evalAi(S, cfg) {
+  function evalAi(S) {
     var tv = terminalValue(S);
     if (tv !== null) return tv;
     var ai = MATGO.scoreDetail(S.captured.ai);
     var me = MATGO.scoreDetail(S.captured.me);
     var aiMult = MATGO.multProduct(S, 'ai');
     var meMult = MATGO.multProduct(S, 'me');
-    var v = (ai.total * aiMult) * 14 - (me.total * meMult) * 15;
+    /* 7점 미만에서는 배수를 그대로 곱하지 않는다 — 아직 승부가 나지 않았는데 흔들기·폭탄
+       배수만으로 형세값이 튀지 않게 1 + (mult-1)·0.25 로 누른다(7점 이상은 온전히 반영) */
+    var aiW = ai.total >= 7 ? aiMult : 1 + (aiMult - 1) * 0.25;
+    var meW = me.total >= 7 ? meMult : 1 + (meMult - 1) * 0.25;
+    var v = (ai.total * aiW) * 14 - (me.total * meW) * 15;
     v += (ai.pi - me.pi) * 1.9;
     v += (ai.gwang.length - me.gwang.length) * 4.5;
     v += (ai.yeol.length - me.yeol.length) * 2.2;
@@ -202,18 +309,13 @@
     v += S.shakeN.ai * 6 - S.shakeN.me * 8;
     v += S.go.ai * 3 - S.go.me * 4;
     if (ai.total >= 6) v += 10;
+    if (ai.total === 6) v += 12;              /* 6점 — 한 장이면 승부처 */
     if (me.total >= 6) v -= 14;
-    if (me.total >= 5) v -= 5;
+    if (me.total === 6) v -= 14;
     v += handPotential(S, 'ai') - handPotential(S, 'me') * 1.05;
-    /* 투시 — 다음 뒤집힐 패를 지금 차례인 쪽이 먹으면 이득 */
-    var nf = nextFlipCard(S);
-    if (nf) {
-      var bonus = 0;
-      if (nf.month === 0) bonus = 6;
-      else if (S.floor.some(function (x) { return x.month === nf.month; })) bonus = 4;
-      else if (S.peoks.some(function (pk) { return pk.month === nf.month; })) bonus = 5;
-      if (bonus) v += (S.turn === 'ai' ? bonus : -bonus);
-    }
+    /* 투시 — 다음 뒤집힐 패(보너스 쌍피면 그 아래 월패까지)를 지금 차례인 쪽이 먹으면 이득 */
+    var fb = flipProspectBonus(S);
+    if (fb) v += (S.turn === 'ai' ? fb : -fb);
     return v;
   }
   /* 승부가 난 국면의 값 — 이긴 쪽 +BIG(+점수), 나가리는 점수차만 */
@@ -256,8 +358,7 @@
 
   /* ---------------- 진행 시뮬레이션 (실제 엔진 함수) ---------------- */
   function cannotPlay(S, p) {
-    if (realCount(S, p) > 0) return false;
-    return !(S.hands[p].some(isBomb) && S.deck.length > 0);
+    return !MATGO.hasPlayable(S, p);       /* 일반 손패도, 뒤집을 폭탄 패도 없다 */
   }
   /* 낼 패가 없는 쪽은 건너뛰고, 양쪽 다 못 내면 나가리 */
   function passDeadTurns(S) {
@@ -275,7 +376,7 @@
     var d = MATGO.scoreDetail(S.captured[p]);
     if (d.total < 7) return 'pass';
     if (S.go[p] > 0 && d.total <= S.scoreAtGo[p]) return 'pass';   /* 고 후 점수 그대로 — 턴 넘김 */
-    if (realCount(S, p) === 0) return 'stop';                       /* 낼 패가 없으면 자동 스톱 */
+    if (!MATGO.hasPlayable(S, p)) return 'stop';                   /* 낼 패도, 뒤집을 폭탄 패도 없으면 자동 스톱 */
     return 'gostop';
   }
   /* 액션 하나를 복제본에 적용하고 '다음 결정 지점'까지 진행한다 */
@@ -330,19 +431,37 @@
   }
 
   /* ---------------- 후보수 ---------------- */
+  /* engine.js legalActions 반환 구조 확인(2026-12-13):
+     · 손에 폭탄 패(kind:'bomb')가 있으면 flipOnly=true + bombIds 만 — 일반 손패 수 없음
+     · 손패가 0장일 때만 pass=true + stuck=true — 이때 cards 는 비어 있다(둘 다 가능한 경우 없음)
+     · 보너스패(bonus)·일반 손패(cards)는 함께 온다 — 보너스를 쓰면 같은 차례가 이어진다
+     그래서 pass 는 '손패 0장' 전용이며, cards 가 같이 오는 경우는 없다. 그래도 구조가 바뀌면
+     손패 수를 버리지 않도록 la.cards 가 있으면 pass 와 함께 넣는다. */
   function enumerate(S, p) {
     var la = MATGO.legalActions(S, p);
     if (!la) return [];
     var acts = [];
     if (la.flipOnly) {
-      la.bombIds.forEach(function (id) { acts.push({ type: 'flip', id: id }); });
+      acts.push({ type: 'flip', id: la.bombIds[0] });   /* 폭탄 패는 동치 — 한 장만 */
       return acts;
     }
-    if (la.pass) { acts.push({ type: 'pass' }); return acts; }
+    var passOnly = !!la.pass && !(la.cards && la.cards.length);
+    if (la.pass) acts.push({ type: 'pass' });
+    if (passOnly) return acts;
     (la.bonus || []).forEach(function (id) { acts.push({ type: 'bonus', id: id }); });
     (la.shake || []).forEach(function (m) { acts.push({ type: 'shake', month: m }); });
     (la.bomb || []).forEach(function (b) { acts.push({ type: 'bomb', month: b.month }); });
+    /* 폭탄 패(뒤집기 전용)는 동치라 한 장만 — 같은 서브트리를 두 번 읽지 않는다 */
+    if (la.bombIds && la.bombIds.length) acts.push({ type: 'flip', id: la.bombIds[0] });
+    var seenCard = {};
     (la.cards || []).forEach(function (id) {
+      var c0 = byId(S.hands[p], id);
+      if (c0) {
+        /* 같은 월·종류·단·국진 여부가 같은 패(예: 같은 달 단피 2장)는 서로 바꿔도 같은 수다 */
+        var sig = c0.month + '|' + c0.kind + '|' + (c0.tti || '') + '|' + (c0.id === 'm09-01' ? 'g' : '');
+        if (seenCard[sig]) return;
+        seenCard[sig] = true;
+      }
       var c = byId(S.hands[p], id);
       var ms = c ? S.floor.filter(function (f) { return f.month === c.month; }) : [];
       if (ms.length === 2) ms.forEach(function (m) { acts.push({ type: 'card', id: id, pick: m.id }); });
@@ -350,15 +469,33 @@
     });
     return acts;
   }
-  function children(S, p, cfg) {
-    var acts = enumerate(S, p), out = [], i;
-    for (i = 0; i < acts.length; i++) {
-      if (cfg && cfg.nodes > cfg.maxNodes) break;
-      var r = applyAct(S, p, acts[i]);
-      if (r) out.push({ act: acts[i], res: r });
+  /* 후보 정렬용 가벼운 휴리스틱 — 상태 복제 없이 지금 보이는 것만 본다(지연 전개의 1차 순서) */
+  function quickHeuristic(S, p, act) {
+    if (act.type === 'shake') return 3;
+    if (act.type === 'bonus') return 2.5;
+    if (act.type === 'flip') return 0;
+    if (act.type === 'bomb') {
+      var bo = MATGO.bombChoices(S, p).filter(function (b) { return b.month === +act.month; })[0];
+      return bo && bo.type === 'bomb' ? 4 : 2;
     }
-    return out;
+    var c = byId(S.hands[p], act.id);
+    if (!c) return -1e9;
+    var v = MATGO.gainOf(S, p, [c]) * 2 + baseWorth(c) * 0.3;
+    if (act.pick) {
+      var pc = byId(S.floor, act.pick);
+      if (pc) v += baseWorth(pc) * 0.5;
+    }
+    if (S.peoks.some(function (pk) { return pk.month === c.month; })) v += 3;   /* 뻑 더미 먹기 */
+    return v;
   }
+  /* 복제 없이 후보를 휴리스틱 순으로 — 알파-베타가 일찍 컷하면 나머지는 복제하지 않는다 */
+  function orderedActs(S, p) {
+    var acts = enumerate(S, p), isMax = p === 'ai', i;
+    for (i = 0; i < acts.length; i++) acts[i]._q = quickHeuristic(S, p, acts[i]);
+    acts.sort(isMax ? function (a, b) { return b._q - a._q; } : function (a, b) { return a._q - b._q; });
+    return acts;
+  }
+  /* 후보 하나를 실제로 진행시킨 뒤의 값 — 깊이가 남았으면 그 너머를 search로 읽는다 */
   function quickValue(kid, p) {
     var r = kid.res;
     if (r.terminal) { var tv = terminalValue(r.ns); return tv === null ? 0 : tv; }
@@ -368,6 +505,39 @@
       return p === 'ai' ? Math.max(sv, gv) : Math.min(sv, gv);
     }
     return evalAi(r.ns);
+  }
+  /* 대기(총통·국진·바닥 선택)를 가장 좋은 기본값으로 정리 — 평가 전에 판을 확정한다 */
+  function clearPendings(S) {
+    var guard = 0;
+    while (S.pending && guard++ < 6) {
+      var pend = S.pending;
+      if (pend.kind === 'chongtong') MATGO.resolveChongtong(S, chongtongBest(S, pend.p));
+      else if (pend.kind === 'gukjin') MATGO.resolveGukjin(S, gukjinBest(S, pend.p));
+      else {
+        var pc = pickByGain(S, pend.p, pend.cards);
+        MATGO.resolvePick(S, pc ? pc.id : undefined);
+      }
+      if (S.over) break;
+    }
+  }
+  /* 턴이 끝난 뒤의 값 — 스톱(확정 승리) / 고 선택 / 계속 진행 */
+  function endTurnValue(S, p, cfg, depth) {
+    var isMax = p === 'ai';
+    var out = endTurnOutcome(S, p);
+    if (out === 'stop') {
+      S.over = true; S.overReason = 'stop'; S.winner = p;
+      var tv = terminalValue(S);
+      return tv === null ? 0 : tv;
+    }
+    if (out === 'gostop') {
+      var sv = stopValueOf(S, p);
+      if (depth <= 0 || budgetOut(cfg)) return isMax ? Math.max(sv, evalAi(S)) : Math.min(sv, evalAi(S));
+      var gv = search(withGo(S, p), depth - 1, -Infinity, Infinity, cfg, 0);
+      return isMax ? Math.max(sv, gv) : Math.min(sv, gv);
+    }
+    S.turn = other(p);
+    passDeadTurns(S);
+    return search(S, depth, -Infinity, Infinity, cfg, 0);
   }
 
   /* ---------------- 알파-베타 ---------------- */
@@ -379,8 +549,9 @@
       var remain = realCount(S, 'me') + realCount(S, 'ai');
       cfg.full = (remain <= 6) || (remain <= 9 && S.deck.length <= 4);
       cfg.depth = cfg.full ? Math.min(12, Math.max(6, remain + 3)) : 4;
-      cfg.branch = cfg.full ? 7 : 6;
-      cfg.rootBranch = 14;
+      /* 진짜 전수 — 종반에는 후보를 자르지 않는다(노드·시간 예산이 안전장치) */
+      cfg.branch = cfg.full ? Infinity : 6;
+      cfg.rootBranch = cfg.full ? Infinity : 14;
       cfg.maxNodes = cfg.full ? 90000 : 50000;
       cfg.ms = cfg.full ? 1400 : 700;
     }
@@ -390,7 +561,9 @@
   function budgetOut(cfg) {
     return cfg.nodes > cfg.maxNodes || now() > cfg.deadline;
   }
-  function valueOfChild(kid, p, depth, alpha, beta, cfg) {
+  /* 자식 하나의 값. 보너스·흔들기처럼 같은 차례가 이어지는 수(r.ns.turn === p)는
+     깊이를 깎지 않고 연쇄 카운터(chain < 4)로만 막는다 — 실제 손패를 내기 전에 시야가 0이 되지 않게 */
+  function valueOfChild(kid, p, depth, alpha, beta, cfg, chain) {
     var r = kid.res;
     if (r.terminal) {
       var tv = terminalValue(r.ns);
@@ -398,29 +571,32 @@
     }
     if (r.goOptions) {
       var sv = stopValueOf(r.ns, p);
-      if (depth <= 0 || budgetOut(cfg)) return p === 'ai' ? Math.max(sv, evalAi(r.ns, cfg)) : Math.min(sv, evalAi(r.ns, cfg));
+      if (depth <= 0 || budgetOut(cfg)) return p === 'ai' ? Math.max(sv, evalAi(r.ns)) : Math.min(sv, evalAi(r.ns));
       var gs = withGo(r.ns, p);
-      var gv = search(gs, depth - 1, alpha, beta, cfg);
+      var gv = search(gs, depth - 1, alpha, beta, cfg, 0);
       return p === 'ai' ? Math.max(sv, gv) : Math.min(sv, gv);
     }
-    return search(r.ns, depth - 1, alpha, beta, cfg);
+    var nd = depth - 1, nextChain = 0;
+    if (r.ns.turn === p) { nd = depth; nextChain = (chain || 0) + 1; }
+    if (nextChain >= 4) return evalAi(r.ns);
+    return search(r.ns, nd, alpha, beta, cfg, nextChain);
   }
-  function search(S, depth, alpha, beta, cfg) {
+  function search(S, depth, alpha, beta, cfg, chain) {
     cfg.nodes++;
     var tv = terminalValue(S);
     if (tv !== null) return tv;
-    if (depth <= 0 || budgetOut(cfg)) return evalAi(S, cfg);
+    if (depth <= 0 || budgetOut(cfg)) return evalAi(S);
     var p = S.turn;
     var isMax = p === 'ai';
-    var kids = children(S, p, cfg);
-    if (!kids.length) return evalAi(S, cfg);
-    var i;
-    for (i = 0; i < kids.length; i++) kids[i].quick = quickValue(kids[i], p);
-    kids.sort(isMax ? function (a, b) { return b.quick - a.quick; } : function (a, b) { return a.quick - b.quick; });
-    var n = Math.min(kids.length, cfg.branch);
+    var acts = orderedActs(S, p);
+    if (!acts.length) return evalAi(S);
+    var n = cfg.branch === Infinity ? acts.length : Math.min(acts.length, cfg.branch);
     var best = isMax ? -Infinity : Infinity;
-    for (i = 0; i < n; i++) {
-      var v = valueOfChild(kids[i], p, depth, alpha, beta, cfg);
+    for (var i = 0; i < n; i++) {
+      if (budgetOut(cfg)) break;
+      var r = applyAct(S, p, acts[i]);            /* 복제는 여기서 처음 — 컷오프되면 다음 후보는 복제하지 않는다 */
+      if (!r) continue;
+      var v = valueOfChild({ act: acts[i], res: r }, p, depth, alpha, beta, cfg, chain || 0);
       if (isMax) {
         if (v > best) best = v;
         if (best > alpha) alpha = best;
@@ -429,8 +605,8 @@
         if (best < beta) beta = best;
       }
       if (beta <= alpha) break;
-      if (budgetOut(cfg)) break;
     }
+    if (best === -Infinity || best === Infinity) return evalAi(S);
     return best;
   }
 
@@ -448,12 +624,9 @@
     }
     if (act.type === 'pass') tags.push('손패 절약 패스');
     if (act.type === 'flip') tags.push('폭탄 패 뒤집기');
-    var tookCap = 0, fromHand = 0;
+    var tookCap = 0;
     ev.forEach(function (e) {
-      if (e.k === 'move' && e.to === 'cap') {
-        tookCap++;
-        if (!e.fromDeck) fromHand++;
-      }
+      if (e.k === 'move' && e.to === 'cap') tookCap++;
       if (e.k === 'tag') {
         if (e.tag === '쪽' && tags.indexOf('쪽') < 0) tags.push('쪽');
         if (e.tag === '따닥' && tags.indexOf('따닥') < 0) tags.push('따닥');
@@ -500,20 +673,31 @@
     var lv = normLevel(level);
     var cfg = makeCfg(lv, S);
     var t0 = now();
-    var kids = children(S, p, cfg);
-    if (!kids.length) return null;
-    var isMax = p === 'ai';
-    var i;
-    for (i = 0; i < kids.length; i++) kids[i].quick = quickValue(kids[i], p);
-    kids.sort(isMax ? function (a, b) { return b.quick - a.quick; } : function (a, b) { return a.quick - b.quick; });
-    var n = Math.min(kids.length, cfg.rootBranch);
-    var best = null, bestV = isMax ? -Infinity : Infinity, base = evalAi(S, cfg);
+    var acts = orderedActs(S, p);          /* 휴리스틱 순서 — 복제 없이 먼저 정렬 */
+    if (!acts.length) return null;
+    var isMax = p === 'ai', i;
+    var n = cfg.rootBranch === Infinity ? acts.length : Math.min(acts.length, cfg.rootBranch);
+    var kids = [], best = null, bestV = isMax ? -Infinity : Infinity, base = evalAi(S);
+    var alpha = -Infinity, beta = Infinity;
     for (i = 0; i < n; i++) {
-      var v = valueOfChild(kids[i], p, cfg.depth - 1, -Infinity, Infinity, cfg);
-      if (isMax ? v > bestV : v < bestV) { bestV = v; best = kids[i]; }
       if (budgetOut(cfg)) break;
+      var r = applyAct(S, p, acts[i]);
+      if (!r) continue;
+      var kid = { act: acts[i], res: r };
+      var v = valueOfChild(kid, p, cfg.depth - 1, alpha, beta, cfg, 0);
+      kid.searched = v;
+      kids.push(kid);
+      if (isMax ? v > bestV : v < bestV) { bestV = v; best = kid; }
+      /* 루트에서도 알파-베타 창을 좁혀 다음 후보를 더 싸게 읽는다 */
+      if (isMax) { if (v > alpha) alpha = v; }
+      else { if (v < beta) beta = v; }
     }
-    if (!best) { best = kids[0]; bestV = best.quick; }
+    if (!best) {                            /* 예산이 첫 수도 못 돌릴 만큼 빠듯하면 정렬 1순위 */
+      var r0 = applyAct(S, p, acts[0]);
+      if (!r0) return null;
+      best = { act: acts[0], res: r0, quick: quickValue({ act: acts[0], res: r0 }, p) };
+      bestV = best.quick;
+    }
     var act = best.act;
     var out = { type: act.type };
     if (act.id) out.id = act.id;
@@ -531,8 +715,20 @@
     out.nodes = cfg.nodes;
     out.full = cfg.full;
     out.ms = Math.round((now() - t0) * 10) / 10;
-    out.top = kids.slice(0, 3).map(function (k) {
-      return { label: describeAct(S, p, k.act), score: Math.round(k.quick * 10) / 10, act: k.act };
+    /* 후보 목록도 실제 탐색값(searched) 순 — AI가 고른 최선수가 1위로 나온다 */
+    var top = kids.slice().sort(isMax ?
+      function (a, b) { return b.searched - a.searched; } :
+      function (a, b) { return a.searched - b.searched; });
+    if (top.length < 3) {                   /* 컷오프·예산으로 못 읽은 후보는 뒤에 붙인다 */
+      var usedAct = new Set(top.map(function (k) { return k.act; }));
+      for (i = 0; i < acts.length && top.length < 3; i++) {
+        if (usedAct.has(acts[i])) continue;
+        top.push({ act: acts[i], searched: null, quick: acts[i]._q });
+      }
+    }
+    out.top = top.slice(0, 3).map(function (k) {
+      var sv = k.searched == null ? k.quick : k.searched;
+      return { label: describeAct(S, p, k.act), score: Math.round(sv * 10) / 10, act: k.act, searched: k.searched != null };
     });
     return out;
   }
@@ -545,19 +741,44 @@
 
   /* 리스크 0% 고/스톱 — 고를 불렀을 때 상대의 '모든' 합법 수에서 바로 7점 스톱·승리가
      가능한지 1수 앞 투시로 확인한다. 하나라도 있으면 절대 고를 부르지 않는다. */
+  /* 상대의 '그 한 차례'를 끝까지 따라가며 즉시 승리나 7점 스톱 기회를 찾는다.
+     보너스 쌍피·흔들기처럼 같은 차례가 이어지는 수(r.ns.turn === opp)는 재귀로 끝까지 본다. */
+  function scanOppTurn(S, opp, chain) {
+    if (chain > 4) return false;
+    if (S.over) return S.winner === opp;
+    if (S.turn !== opp) return false;
+    var acts = enumerate(S, opp);
+    for (var i = 0; i < acts.length; i++) {
+      var r = applyAct(S, opp, acts[i]);
+      if (!r) continue;
+      var ns = r.ns;
+      if (ns.over && ns.winner === opp) return true;            /* 상대 즉시 승리 */
+      if (r.goOptions) return true;                            /* 상대가 곧바로 7점 스톱 */
+      if (!ns.over && ns.turn === opp && scanOppTurn(ns, opp, chain + 1)) return true;
+    }
+    return false;
+  }
   function goIsRisky(S, who) {
     var t = withGo(S, who);                 /* 내가 고를 부른 뒤 상대 차례 */
     if (t.over) return false;               /* 고 직후 끝났다면(나가리 등) 위험 계산 무의미 */
     var opp = other(who);
     if (t.turn !== opp) return false;       /* 상대가 낼 패가 없어 내가 이어 간다 */
-    var acts = enumerate(t, opp);
+    return scanOppTurn(t, opp, 0);
+  }
+  /* 고를 부른 뒤 상대 응수로 판이 끝나는데 내 승리가 아니면(패배·나가리) 그 고는 위험하다 */
+  function goEndsBadly(S, p, chain) {
+    if (chain > 4) return false;
+    if (S.over) return S.winner !== p;
+    var opp = other(p);
+    if (S.turn !== opp) return false;
+    var acts = enumerate(S, opp);
     for (var i = 0; i < acts.length; i++) {
-      var r = applyAct(t, opp, acts[i]);
+      var r = applyAct(S, opp, acts[i]);
       if (!r) continue;
       var ns = r.ns;
-      if (ns.over && ns.winner === opp) return true;            /* 상대 즉시 승리 */
-      if (r.goOptions) return true;                            /* 상대가 곧바로 7점 스톱 */
-      if (ns.over && ns.winner === null && false) return true;
+      if (ns.over) { if (ns.winner !== p) return true; continue; }
+      if (r.goOptions) continue;              /* 상대가 고를 부를 수 있다 — 아직 끝난 게 아니다 */
+      if (ns.turn === opp && goEndsBadly(ns, p, chain + 1)) return true;
     }
     return false;
   }
@@ -569,31 +790,29 @@
     if (!S || S.over) return 'stop';
     var lv = normLevel(level);
     var p = who || S.turn || 'ai';
+    var isMax = p === 'ai';
     var d = MATGO.scoreDetail(S.captured[p]);
-    var od = MATGO.scoreDetail(S.captured[other(p)]);
     if (d.total < 7) return 'stop';
-    if (S.go[p] > 0 && d.total <= S.scoreAtGo[p]) return 'stop';
-    if (realCount(S, p) === 0) return 'stop';
-    if (goIsRisky(S, p)) return 'stop';                        /* 리스크 0% 규칙 */
-    var handN = realCount(S, p), deckN = S.deck.length, goN = S.go[p];
-    var stopPts = 7;
-    try { var r = MATGO.settle(S, p, 'stop', { nagariMult: 1 }); if (r && r.pts) stopPts = r.pts; } catch (e) { }
-    if (p === 'me') {                                          /* 훈수용 — AI 기준값의 반대 */
-      if (goN >= 2 || handN <= 2 || deckN <= 4 || od.total >= 5) return 'stop';
-      return d.total * MATGO.multProduct(S, p) < 10 ? 'go' : 'stop';
+    if (S.go[p] > 0 && d.total <= S.scoreAtGo[p]) return 'stop';   /* 고 후 점수 그대로 — 스톱도 못 함 */
+    if (!MATGO.hasPlayable(S, p)) return 'stop';                  /* 낼 패도, 뒤집을 폭탄 패도 없다 — 자동 스톱 */
+    if (goIsRisky(S, p)) return 'stop';                           /* 상대가 한 턴에 즉사시킬 수 있다 — 무조건 */
+
+    var stopVal = stopValueOf(S, p);
+    var goState = withGo(S, p);
+    /* 고 직후 판이 끝났다 — 나가리(무)면 스톱, 내 승리면 비교 */
+    if (goState.over) {
+      var tv0 = terminalValue(goState);
+      if (tv0 === null) return 'stop';
+      return (isMax ? tv0 > stopVal : tv0 < stopVal) ? 'go' : 'stop';
     }
-    /* 확정 승리를 미룰 만한가 — 실제 대국에서 고 이후 점수가 늘지 않으면 스톱도 못 하고
-       판이 나가리로 끝난다. 그래서 '더 벌 수 있는 여지'가 뚜렷할 때만 고를 부른다. */
-    if (goN >= 2) return 'stop';
-    if (handN <= 2) return 'stop';
-    if (deckN <= 4) return 'stop';
-    if (od.total >= 5) return 'stop';                          /* 상대가 7점 근처 — 위험 */
-    if (stopPts >= (lv === 3 ? 14 : lv === 2 ? 11 : 8)) return 'stop';
-    var pot = handPotential(S, p);
-    if (pot < (lv === 3 ? 5 : 7)) return 'stop';
-    var margin = (d.total * MATGO.multProduct(S, p)) - (od.total * MATGO.multProduct(S, other(p)));
-    if (margin < 4) return 'stop';
-    return 'go';
+    /* 고 분기에서 상대 응수로 패배(−BIG)·나가리(0)가 날 수 있으면 스톱 */
+    if (goEndsBadly(goState, p, 0)) return 'stop';
+
+    /* 실제 수읽기로 비교 — 안전하게 더 벌 수 있을 때만 고 */
+    var cfg = makeCfg(lv, S);
+    var goVal = search(goState, cfg.depth, -Infinity, Infinity, cfg, 0);
+    var better = isMax ? goVal > stopVal : goVal < stopVal;
+    return better ? 'go' : 'stop';
   }
 
   function choosePick(S, who, cands, level) {
@@ -601,32 +820,44 @@
     if (cands.length === 1) return cands[0];
     var lv = normLevel(level);
     var p = who || (S.pending ? S.pending.p : S.turn) || 'ai';
+    if (lv < 2) return pickByGain(S, p, cands);      /* 1수 — 투시 휴리스틱 */
     var cfg = makeCfg(lv, S);
     var isMax = p === 'ai';
-    var best = cands[0], bestV = isMax ? -Infinity : Infinity;
-    for (var i = 0; i < cands.length; i++) {
+    var order = cands.slice().sort(function (a, b) {
+      return (MATGO.gainOf(S, p, [b]) * 3 + baseWorth(b)) - (MATGO.gainOf(S, p, [a]) * 3 + baseWorth(a));
+    });
+    var best = order[0], bestV = null;
+    for (var i = 0; i < order.length; i++) {
+      if (budgetOut(cfg)) break;
       var t = cloneState(S);
-      var st = MATGO.resolvePick(t, cands[i].id);
+      MATGO.resolvePick(t, order[i].id);
+      if (!t.over) clearPendings(t);        /* 뒤진 패로 국진이 들어왔으면 여기서 해소 — 양쪽을 gukjinBest로 견준다 */
       var v;
-      if (t.over) v = terminalValue(t);
-      else {
-        if (st && st.endTurn) {
-          var out = endTurnOutcome(t, p);
-          if (out === 'stop') { t.over = true; t.overReason = 'stop'; t.winner = p; v = terminalValue(t); }
-          else if (out === 'gostop') {
-            var sv = stopValueOf(t, p);
-            var gv = search(withGo(t, p), cfg.depth - 1, -Infinity, Infinity, cfg);
-            v = isMax ? Math.max(sv, gv) : Math.min(sv, gv);
-          } else { t.turn = other(p); passDeadTurns(t); v = evalAi(t, cfg); }
-        } else { v = evalAi(t, cfg); }
-      }
-      if (isMax ? v > bestV : v < bestV) { bestV = v; best = cands[i]; }
+      if (t.over) { v = terminalValue(t); if (v === null) v = 0; }
+      else v = endTurnValue(t, p, cfg, cfg.depth - 1);   /* 고른 뒤 턴이 끝난다 — 고/스톱까지 보고 비교 */
+      if (bestV === null || (isMax ? v > bestV : v < bestV)) { bestV = v; best = order[i]; }
     }
     return best;
   }
   function chooseGukjin(S, who, level) {
     var p = who || (S.pending ? S.pending.p : 'me');
-    return gukjinBest(S, p);
+    var lv = normLevel(level);
+    var greedy = gukjinBest(S, p);
+    /* 1수는 동점 처리만, 3수·전수는 두 선택을 실제로 진행시켜 search로 비교한다 */
+    if (lv < 2 || !S || !S.pending || S.pending.kind !== 'gukjin') return greedy;
+    var cfg = makeCfg(lv, S);
+    cfg.ms = Math.min(cfg.ms, 300);                  /* 국진 한 수 — 시간 안전장치 */
+    cfg.deadline = now() + cfg.ms;
+    var isMax = p === 'ai', best = greedy, bestV = null;
+    ['double', 'yeol'].forEach(function (mode) {
+      var t = cloneState(S);
+      MATGO.resolveGukjin(t, mode);
+      var v;
+      if (t.over) { v = terminalValue(t); if (v === null) v = 0; }
+      else v = endTurnValue(t, p, cfg, cfg.depth - 1);
+      if (bestV === null || (isMax ? v > bestV : v < bestV)) { bestV = v; best = mode; }
+    });
+    return best;
   }
   function chooseChongtong(S, who, level) {
     var p = who || (S.pending ? S.pending.p : 'ai');
@@ -645,7 +876,7 @@
     LEVEL_NAME: LEVEL_NAME,
     levelName: function (lv) { return LEVEL_NAME[normLevel(lv)]; },
     cloneState: cloneState,
-    evaluate: function (S) { return evalAi(S, null); },
+    evaluate: function (S) { return evalAi(S); },
     chooseAction: chooseAction,
     chooseGoStop: chooseGoStop,
     choosePick: choosePick,

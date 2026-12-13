@@ -123,9 +123,12 @@ function newStats() {
   return {
     paths: 0, aiWin: 0, userWin: 0, draw: 0, stuck: 0, rejected: 0,
     maxUserScore: 0, maxUserPi: 0, minPts: Infinity, maxPts: -Infinity,
+    minBase: Infinity, maxBase: -Infinity,
     depths: 0, invariantFail: 0, maxAiGo: 0
   };
 }
+/* 20탄 engineProof 재생성용 — MATGO_UPDATE_PROOF=1 이면 실측치를 tests/tan_proof.json 으로 낸다 */
+const PROOF_OUT = [];
 function merge(a, b) {
   a.paths += b.paths; a.aiWin += b.aiWin; a.userWin += b.userWin; a.draw += b.draw;
   a.stuck += b.stuck; a.rejected += b.rejected; a.invariantFail += b.invariantFail;
@@ -135,6 +138,8 @@ function merge(a, b) {
   a.minPts = Math.min(a.minPts, b.minPts);
   a.maxPts = Math.max(a.maxPts, b.maxPts);
   a.maxAiGo = Math.max(a.maxAiGo, b.maxAiGo);
+  a.minBase = Math.min(a.minBase, b.minBase);
+  a.maxBase = Math.max(a.maxBase, b.maxBase);
   return a;
 }
 function leaf(S, depth) {
@@ -150,6 +155,7 @@ function leaf(S, depth) {
   else if (S.winner === 'ai') {
     st.aiWin++;
     if (S.result && S.result.pts != null) { st.minPts = S.result.pts; st.maxPts = S.result.pts; }
+    if (S.result && S.result.base != null) { st.minBase = S.result.base; st.maxBase = S.result.base; }
   } else st.userWin++;
   if (cardCount(S) !== 50) st.invariantFail++;
   return st;
@@ -358,8 +364,8 @@ function afterUserAction(S, st, ctx, depth, ended) {
   });
   ok('20탄: 초기 바닥 뻑 0개 · 8/10/10/22 · 50장 · 첫 뒤집기 = drawOrder[0] · 선공·국진 모드', tanBad.length === 0, tanBad.slice(0, 8).join(' '));
   const proven = TAZZA.tansProven();
-  ok('20탄: 전수 DFS 실측 판정 — 유저 승 0 필승 3종(tan-05·09·17) · 반격 17종', proven.length === 3 &&
-    proven.map(x => x.id).sort().join(',') === 'tan-05-godori-unrequited,tan-09-shake-bluff-real,tan-17-quiet-storm-comeback' &&
+  ok('20탄: 전수 DFS 실측 판정 — 유저 승 0 필승 4종(tan-05·07·09·17) · 반격 16종', proven.length === 4 &&
+    proven.map(x => x.id).sort().join(',') === 'tan-05-godori-unrequited,tan-07-nade-and-bomb,tan-09-shake-bluff-real,tan-17-quiet-storm-comeback' &&
     TAZZA.tans.every(P => /필승|반격 라인/.test(P.engineProof.verdict)) &&
     TAZZA.tans.every(P => P.engineProof.method === 'scriptlocked_exhaustive_dfs'),
     proven.map(x => x.id).join(',') + ' / ' + TAZZA.tans.map(P => P.engineProof.userWin).join(','));
@@ -398,6 +404,17 @@ for (const P of list) {
   const stats = visit(S0, ctx, 0);
   stats.memo = ctx.memo.size;
   rows.push({ P, stats });
+  if (process.env.MATGO_UPDATE_PROOF && P.variant === 'tan') {
+    PROOF_OUT.push({
+      id: P.id, leaves: stats.paths, uniqueStates: stats.memo,
+      aiWin: stats.aiWin, userWin: stats.userWin, draw: stats.draw,
+      playerPeakScore: stats.maxUserScore, playerPeakPi: stats.maxUserPi,
+      aiBaseRange: [stats.minBase === Infinity ? 0 : stats.minBase, stats.maxBase === -Infinity ? 0 : stats.maxBase],
+      aiFinalPtsRange: [stats.minPts === Infinity ? 0 : stats.minPts, stats.maxPts === -Infinity ? 0 : stats.maxPts],
+      aiGoRange: [0, stats.maxAiGo],
+      verdict: (stats.userWin === 0 && stats.draw === 0) ? '필승' : '반격 라인'
+    });
+  }
   const plannedGo = (P.aiPlan || []).filter(s => s.call_go).length;
   /* 고 사다리 프리셋(수순 call_go·goGrow·미끼)은 유저가 끊는 라인이 있을 수 있다 —
      승률은 수치로 보고하고, 엔진 무결성과 '시나리오 고를 밟았는지'를 검증한다. */
@@ -507,6 +524,11 @@ if (!QUIET) {
     return t9 && tail.length === 3 && tail[0].p === 7 && tail[2].a === 44 && /합법/.test(d.steps[29].note || '');
   })(), JSON.stringify(d.replay.filter(r => r.type === 'go').map(r => [r.i, r.player, r.goMe, r.goAi])));
 })();
+
+if (process.env.MATGO_UPDATE_PROOF) {
+  require('fs').writeFileSync(path.join(__dirname, 'tan_proof.json'), JSON.stringify(PROOF_OUT, null, 1));
+  console.log('  · 20탄 실측 engineProof ' + PROOF_OUT.length + '건 → tests/tan_proof.json');
+}
 
 let fails = 0;
 out.forEach(o => { if (!o.ok) { fails++; console.log('FAIL ' + o.name + '  [' + o.detail + ']'); } });

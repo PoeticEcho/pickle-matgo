@@ -1507,7 +1507,9 @@ function waitForMove() {
     } else {
       const has = S.hands.me.some(c => c.month !== 0 && c.kind !== 'bomb' && S.floor.some(f => f.month === c.month));
       const sh = canShake('me');
-      setHint(sh ? '내 차례 — 낼 패를 고르거나 흔들 수 있습니다' : (has ? '내 차례 — 낼 패를 고르세요' : '내 차례 — 낼 패를 고르세요 (맞지 않으면 바닥에 깔립니다)'), true);
+      const bombs = !!(a && a.bombIds && a.bombIds.length);
+      setHint(bombs ? '내 차례 — 낼 패를 고르거나 폭탄 패로 뒤집을 수 있습니다'
+        : (sh ? '내 차례 — 낼 패를 고르거나 흔들 수 있습니다' : (has ? '내 차례 — 낼 패를 고르세요' : '내 차례 — 낼 패를 고르세요 (맞지 않으면 바닥에 깔립니다)')), true);
     }
   });
 }
@@ -1868,6 +1870,7 @@ function render() {
   const can = !!S.awaiting && !S.over;
   const act = can ? legalFor('me') : null;
   const flipOnly = !!(act && act.flipOnly);
+  const bombsOk = !!(act && act.bombIds && act.bombIds.length);   /* 손패가 남아 있어도 폭탄 패로 뒤집을 수 있다 */
   const shMonths = (can && !flipOnly) ? shakeMonths('me') : [];
   /* 선택 창이 떠 있는 동안 하단 hand는 잠긴 모습으로 — 눌러도 아무 일이 없다 */
   hand.classList.toggle('locked', !!S.picking);
@@ -1875,7 +1878,7 @@ function render() {
   const hintId = (can && hintRec && (hintRec.type === 'card' || hintRec.type === 'bonus') && hintRec.id) ? hintRec.id : null;
   hand.innerHTML = S.hands.me.map(c => {
     if (c.kind === 'bomb') {
-      return '<button class="card hcard bombcard' + (flipOnly ? ' playable' : '') + (hintId === c.id ? ' hinted' : '') + '" data-id="' + c.id + '" aria-label="폭탄 패 — 뒤집기 전용">' +
+      return '<button class="card hcard bombcard' + ((flipOnly || bombsOk) ? ' playable' : '') + (hintId === c.id ? ' hinted' : '') + '" data-id="' + c.id + '" aria-label="폭탄 패 — 더미 뒤집기">' +
         '<span class="bface"><span class="bico">💣</span><span class="btx">폭탄 패</span><span class="bsub">뒤집기</span></span></button>';
     }
     const match = can && !flipOnly && isPlayable(c);
@@ -3363,7 +3366,7 @@ function bindGame() {
     if (!card) return;
     if (card.kind === 'bomb') {
       const a = legalFor('me');
-      if (!a || !a.flipOnly) return;
+      if (!a || !a.bombIds || a.bombIds.indexOf(card.id) < 0) return;
       sfx('tap');
       submitMove({ kind: 'flip', id: card.id });
       return;
