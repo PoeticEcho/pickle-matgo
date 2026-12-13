@@ -424,10 +424,10 @@
     var more = !!presetStep(S);                                       /* 아직 밟을 수순이 남았나 */
     if (S.preset && S.preset.goGrow) return more ? 'go' : 'stop';      /* 보스 — 마지막 수순까지 고 */
     if (S.presetGoDue > 0) { S.presetGoDue--; S.presetGoMark = S.presetIdx || 0; return 'go'; }  /* 수순이 부른 고 */
-    /* 수순에 아직 고(call_go)가 남았으면 그 고까지 중간에 끊지 않는다(수순 진행 단위로만) */
+    /* 수순에 아직 고(call_go)가 남았으면 그 고까지 중간에 끊지 않는다 */
     var plan = S.presetPlan || [], futureGo = false;
     for (var i = S.presetIdx || 0; i < plan.length; i++) if (plan[i].call_go) { futureGo = true; break; }
-    if (futureGo && more && (S.presetIdx || 0) > (S.presetGoMark == null ? -1 : S.presetGoMark)) { S.presetGoMark = S.presetIdx || 0; return 'go'; }
+    if (futureGo && more) return 'go';
     if (S.presetOffScript || presetRescue(S)) return aiGoStop(S, p, 'hard', true);
     return 'stop';
   }
